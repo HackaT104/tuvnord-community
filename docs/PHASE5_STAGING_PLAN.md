@@ -134,3 +134,11 @@ S1–S3 cần trước ST3, các mục còn lại cần trước bước ghi tro
 
 **Còn thiếu để chạy với LMS thật:** cấu trúc bảng LMS để viết hai view, và một trang `/sso/authorize` do phía LMS thêm (S7).
 **Lưu ý cho staging:** LMS giả cần database riêng, cùng cluster hoặc khác đều được.
+
+## Tiến độ ST1 (2026-12-23) — xong
+Gói phát hành, unit, PostgreSQL, Caddy và các script nằm ở `community/deploy`; hướng dẫn ở `OPERATIONS.md`. Mỗi lần đẩy mã, CI cài gói lên máy trống (systemd, Docker, Caddy 2.11.9) rồi diễn tập: đăng nhập qua HTTPS, nâng cấp, gói bị sửa, bản hỏng tự quay lại, quay lui, sao lưu, khôi phục, cảnh báo, khởi động lại database.
+
+**Chưa kiểm, để ST2:** quét EICAR qua unit, `freshclam` thật, các cô lập của unit (mạng, ghi tệp, vượt RAM), khôi phục trên máy trống.
+**Giới hạn:** dữ liệu diễn tập rất ít nên thời gian khôi phục không nói lên gì; nâng cấp mới thử giữa hai bản cùng lược đồ; chưa có bản sao lưu ngoài máy (S5) và chưa có nơi nhận cảnh báo (S4).
+
+**Trạng thái ghi danh LMS** (người của LMS suy ra, chưa đối chiếu mã): `active` và `completed` được đọc và viết; `withdrawn` chờ xác nhận chỉ đọc hay không xem được. `due_at` không phải hạn truy cập. Chờ tệp cấu trúc bảng để viết hai view.
