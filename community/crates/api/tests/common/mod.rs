@@ -97,7 +97,7 @@ pub async fn setup_rt(limits: community_api::Limits, rt: realtime::Config) -> Op
     let db = store::Db::new(pool).with_search_pool(search_pool.clone());
     db.assert_role_safe(false).await.unwrap();
     db.assert_search_role_safe().await.unwrap();
-    let lms = Arc::new(MockLms::new(b"test-key"));
+    let lms = Arc::new(MockLms::default());
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
     let hub = community_api::ws::ChatHub::new(rt);
     let state = AppState {

@@ -1,56 +1,89 @@
-# LMS INTEGRATION (Gate 4, Proposed)
+# Tích hợp với LMS
 
-**Trạng thái bằng chứng:** chỉ có Phase 0 audit (Observed ở mức hạ tầng). Mã nguồn LMS và endpoint thực **chưa được xem**; mọi endpoint dưới đây là **Proposed** và phải được xác nhận/đồng thiết kế với người vận hành LMS. Không truy cập LMS production.
+**Trạng thái:** Community đã chạy theo tài liệu này với LMS giả trên PostgreSQL thật. **Chưa** ai phía LMS xác nhận và mã LMS chưa được xem. Tài liệu này viết để gửi người phụ trách LMS.
 
-## 1. Luồng SSO (SP-initiated)
+## 1. Cách làm
+Community **chỉ đọc** dữ liệu LMS, qua ba đối tượng trong schema `community_export` của database LMS. Bài viết, chat và tệp nằm trong database riêng của Community (ADR-025). Community không ghi và không đọc được bảng gốc nào của LMS.
+
 ```mermaid
 sequenceDiagram
-  participant U as Browser
-  participant C as Community API
+  participant U as Trình duyệt
+  participant C as Community
   participant L as LMS
+  participant D as Database LMS
   U->>C: GET /auth/login
-  C-->>U: Set-Cookie __Host-sso_state; 302 LMS /sso/authorize?state&challenge&redirect
-  U->>L: (đã đăng nhập LMS) authorize
-  L-->>U: 302 Community /auth/callback?code (dùng 1 lần, TTL<=60s)
-  U->>C: GET /auth/callback?code&state
-  C->>C: so state với cookie
-  C->>L: S2S POST /sso/exchange {code, verifier} + HMAC(timestamp,nonce,body)
-  L-->>C: {lms_user_id, name, role, org, enrollments[], is_active}
-  C->>C: upsert user + memberships; tạo session
-  C-->>U: Set-Cookie __Host-community_session; 302 /
+  C-->>U: cookie state + verifier; chuyển sang LMS ?state&challenge
+  U->>L: GET /sso/authorize (đã đăng nhập LMS)
+  L->>D: ghi sso_codes (SHA-256 của mã, người dùng, challenge)
+  L-->>U: chuyển về Community /auth/callback?code&state
+  U->>C: code + state + cookie
+  C->>D: đọc sso_codes, users, enrollments (chỉ đọc)
+  C-->>U: phiên Community
 ```
-Khác Phase 0 (IdP-initiated): bắt đầu từ Community để chống login CSRF. LMS cần thêm 2 endpoint (authorize-redirect, exchange) — **thay đổi LMS, phải được người vận hành duyệt riêng**.
 
-## 2. Dữ liệu đồng bộ
-user (id, tên hiển thị, email nếu được phép, role, tổ chức, is_active), enrollments (course_id, trạng thái). Đồng bộ định kỳ 5–15 phút qua introspect HMAC; user inactive → thu hồi session. Không đồng bộ điểm/nội dung SCORM.
+## 2. Việc cần làm phía LMS
+1. **Tạo hai view** (mục 3).
+2. **Chạy `community/deploy/lms/community_export.sql`**: tạo bảng `sso_codes`, role `community_reader` và quyền đọc. Đặt mật khẩu cho role này riêng. Không sửa bảng nào đang có.
+3. **Thêm một trang** `GET /sso/authorize?state=…&challenge=…`:
+   - Chưa đăng nhập LMS ⇒ đăng nhập rồi quay lại đúng trang này.
+   - Tài khoản đang bị khóa ⇒ từ chối.
+   - `state` và `challenge` chỉ gồm chữ, số, `-`, `_`, dài 16–200 ký tự; khác thì trả 400.
+   - Sinh mã ngẫu nhiên ít nhất 128 bit. Ghi `sso_codes(code_hash = SHA-256 của mã, lms_user_id, challenge)`; hạn mặc định 60 giây. Xóa các dòng đã hết hạn.
+   - Chuyển tới `https://community.tuvnordvn.com/auth/callback?code=<mã>&state=<state>`. Địa chỉ này **cố định trong cấu hình LMS**, không lấy từ tham số.
+   - Không ghi mã vào log.
 
-## 3. Chế độ lỗi
-| Tình huống | Hành vi |
+Ví dụ chạy được: `community/crates/fake-lms`.
+
+## 3. Hai view
+**`community_export.users`**, mỗi người đúng một dòng:
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| `lms_user_id` | uuid | không bao giờ đổi |
+| `display_name` | text | có thể NULL; dài quá 120 ký tự thì bị cắt |
+| `role` | text | `super_admin`, `lms_admin`, `instructor`, `learner`, `org_manager` |
+| `is_active` | boolean, không NULL | false = khóa. Phải gộp mọi cách khóa tài khoản của LMS |
+| `org_id`, `org_name` | text | NULL nếu không thuộc đơn vị nào |
+
+**`community_export.enrollments`**:
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| `lms_user_id` | uuid | |
+| `course_id` | text | không bao giờ đổi |
+| `course_name` | text | |
+| `role` | text | `learner` hoặc `instructor` (vai trò **trong khóa học**) |
+| `active` | boolean, không NULL | false = hết hạn hoặc đã hủy ⇒ chỉ được đọc |
+
+Không đưa email, số điện thoại, điểm hay bất cứ cột nào khác vào view.
+
+**Row Level Security:** view phải do role đọc được mọi dòng sở hữu và **không** bật `security_invoker`; nếu không, `community_reader` sẽ thấy view rỗng.
+
+Tôi chưa viết được SQL của hai view vì chưa có cấu trúc bảng. **Cần:** kết quả `pg_dump --schema-only` (không có dữ liệu), và ý nghĩa các giá trị trạng thái ghi danh.
+
+## 4. Ánh xạ trong Community
+- Người đang hoạt động ⇒ thành viên cộng đồng **chung**.
+- Mỗi ghi danh ⇒ cộng đồng của khóa đó; `active` ⇒ đọc và viết, ngược lại ⇒ chỉ đọc; `instructor` ⇒ điều hành.
+- Đơn vị ⇒ cộng đồng của đơn vị; `org_manager` ⇒ điều hành.
+- Ghi danh không còn ⇒ chỉ đọc, mất quyền điều hành.
+- Quyền gán tay trong Community không bị ghi đè.
+- `is_active = false` hoặc không còn trong view ⇒ khóa và thu hồi mọi phiên.
+
+Đồng bộ 5 phút một lần cho người đã quá 15 phút chưa cập nhật, tối đa 200 người mỗi lần.
+
+## 5. Khi LMS có sự cố
+| Tình huống | Community làm gì |
 |---|---|
-| LMS không phản hồi lúc login | thông báo thử lại; không tạo session |
-| LMS lỗi khi đồng bộ | giữ membership cũ, hết hạn mềm sau TTL, cảnh báo |
-| Rotate khóa HMAC | hỗ trợ 2 khóa song song (kid) |
-| Lệch đồng hồ | cho phép ±60 s; NTP |
-| User bị xóa/khóa ở LMS | `is_active=false` → khóa session |
+| Database LMS ngừng, mất quyền, chậm quá 3 giây | Người đang đăng nhập dùng tiếp; đăng nhập mới báo thử lại sau; không khóa ai |
+| View `users` hoặc `enrollments` không có dòng nào | Coi là LMS lỗi, không khóa và không hạ quyền ai |
+| Dữ liệu một người sai (vai trò lạ, trùng dòng, NULL) | Bỏ qua người đó, ghi log |
+| 5 lỗi liên tiếp | Dừng lượt đồng bộ, thử lại lượt sau |
+| Quá 10% người biến mất hoặc bị khóa | Không khóa ai, báo người vận hành (ADR-023) |
+| LMS đổi cấu trúc bảng | View hỏng ⇒ như dòng đầu. **Khi sửa bảng, LMS phải giữ nguyên cột của view** |
 
-## 4. Kiểm thử
-Mock LMS (crate `lms-client` feature `mock`) với dữ liệu giả; test replay, sai chữ ký, code hết hạn, state sai. **Không dùng tài khoản học viên thật.**
+## 6. Ảnh hưởng tới LMS
+- Tối đa 2 kết nối mỗi tiến trình (role bị chặn ở 4), mỗi truy vấn tối đa 3 giây, phiên chỉ đọc.
+- Community **từ chối dùng** role này nếu nó là superuser, bỏ qua RLS, ghi được bảng nào đó, hay đọc được bảng gốc trong `public` hoặc `auth`.
+- LMS xóa hoặc đổi bảng mà view đang dùng sẽ bị PostgreSQL chặn; phải sửa view trước.
 
----
-## Phụ lục S1 — Dữ liệu hồ sơ/ghi danh (PROPOSED, đã dùng trong mock; chưa xác nhận với LMS)
-
-`exchange` (đổi code) và `introspect` (đồng bộ định kỳ, ký HMAC) cùng trả:
-```json
-{ "lms_user_id": "uuid", "display_name": "…", "role": "super_admin|lms_admin|instructor|learner|org_manager",
-  "is_active": true,
-  "organization": { "org_id": "…", "name": "…" },
-  "enrollments": [ { "course_id": "…", "course_name": "…", "role": "learner|instructor", "active": true } ] }
-```
-Ánh xạ trong Community:
-- Mọi người dùng `is_active` ⇒ member (full) của community **chung**.
-- Mỗi `enrollment` ⇒ community `course` (tự tạo theo `course_id`, tên cập nhật theo LMS); `active` ⇒ `full`, ngược lại ⇒ `readonly` (D3); `instructor` đang active ⇒ `moderator` trong community đó.
-- `organization` ⇒ community `organization`; role LMS `org_manager` ⇒ `moderator`.
-- Không còn trong dữ liệu LMS ⇒ **readonly + member** (giữ đọc, mất ghi và quyền điều hành).
-- Membership `manual` (expert/admin gán tay, D2) **không** bị đồng bộ ghi đè.
-- `is_active=false` ⇒ `users.status='lms_disabled'` và thu hồi mọi phiên; `introspect` NotFound ⇒ `deleted` + thu hồi phiên (ẩn danh hóa nội dung chờ D4/pháp lý).
-Chu kỳ đồng bộ khởi điểm: 5 phút/lần cho người dùng quá 15 phút chưa đồng bộ, tối đa 200/lần, khóa advisory ngăn chạy trùng. **Chưa biết** LMS có thể phục vụ tải này không, hay có webhook thay đổi ghi danh.
+Cấu hình phía Community: `LMS_DATABASE_URL` (tới máy khác thì bắt buộc `sslmode=verify-full`), `LMS_AUTHORIZE_URL`.

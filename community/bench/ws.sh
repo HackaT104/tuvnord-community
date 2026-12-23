@@ -16,7 +16,7 @@ up)
   MIGRATE_DATABASE_URL=postgres://community_owner@$U/bench_ws target/release/community-migrate
   psql -q -U postgres -d bench_ws -v ON_ERROR_STOP=1 -v n="$2" -v per="$3" -f bench/seed_ws.sql
   [ -n "${WORKER:-}" ] && export WORKER_DATABASE_URL=postgres://community_worker@$U/bench_ws
-  DATABASE_URL=postgres://community_app@$U/bench_ws LMS_HMAC_KEY=bench-only-key-not-secret-01234567 LMS_AUTHORIZE_URL=http://127.0.0.1:1/a LMS_API_URL=http://127.0.0.1:1 \
+  DATABASE_URL=postgres://community_app@$U/bench_ws LMS_AUTHORIZE_URL=http://127.0.0.1:1/a LMS_DATABASE_URL=postgres://x@127.0.0.1:1/x \
   ALLOWED_ORIGIN=http://load.test INSECURE_COOKIES=1 BIND=127.0.0.1:8099 RUST_LOG=warn WS_MAX_CONNS="${WS_MAX_CONNS:-6000}" \
   nohup target/release/community-api >/tmp/bench_ws.log 2>&1 &
   echo $! > $PIDF

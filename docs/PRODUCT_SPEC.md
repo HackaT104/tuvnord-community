@@ -98,10 +98,10 @@ community.tuvnordvn.com
 
 ## 8. Phụ thuộc vào LMS (cần thay đổi LMS tối thiểu — Phase 0 §13)
 
-1. Route `GET /sso/community/start`: cần session hợp lệ, sinh code một lần (TTL ngắn).
-2. Route nội bộ `POST /api/v1/internal/sso/exchange` và `/introspect` (secret/HMAC).
-3. Bảng `lms_rs.sso_codes` + secret `COMMUNITY_SSO_SECRET`.
-4. Nguồn **enrollment** và **organization** cho membership (đọc `enrollments`, `profiles.organization_id`) qua introspect, **không** truy cập DB LMS trực tiếp.
+1. Trang `GET /sso/authorize`: cần session hợp lệ, sinh mã một lần (60 giây).
+2. Hai view chỉ đọc `community_export.users` và `community_export.enrollments`.
+3. Bảng `community_export.sso_codes` + role `community_reader`.
+4. Nguồn **enrollment** và **organization** cho membership (đọc `enrollments`, `profiles.organization_id`) qua view chỉ đọc trong database LMS (ADR-025, thay phương án introspect).
 5. Chưa xác minh: cookie thực tế, thời hạn session, role DB của app (Phase 0 §18). Chờ mã nguồn LMS.
 
 ## 9. Rủi ro chính

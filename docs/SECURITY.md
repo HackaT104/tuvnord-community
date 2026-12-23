@@ -3,13 +3,13 @@
 Mọi mục dưới đây là **thiết kế đề xuất**; chưa có mã nên chưa có kiểm thử thâm nhập. Cô lập RLS đã được kiểm chứng (DATABASE_DESIGN §7).
 
 ## 1. Tài sản & ranh giới tin cậy
-Tài sản: danh tính học viên (liên kết LMS), nội dung và riêng tư theo community, session, khóa HMAC S2S, backup. Ranh giới: Internet↔Caddy; Caddy↔API (loopback); API↔DB; API↔LMS (loopback, HMAC). Nội dung người dùng là **không tin cậy**; dữ liệu từ LMS tin cậy ở mức hợp đồng nhưng được xác thực.
+Tài sản: danh tính học viên (liên kết LMS), nội dung và riêng tư theo community, session, mật khẩu role đọc LMS, backup. Ranh giới: Internet↔Caddy; Caddy↔API (loopback); API↔DB; API↔database LMS (role chỉ đọc). Nội dung người dùng là **không tin cậy**; dữ liệu từ LMS tin cậy ở mức hợp đồng nhưng được xác thực.
 
 ## 2. Mối đe dọa chính (STRIDE rút gọn) và biện pháp
 | Mối đe dọa | Biện pháp |
 |---|---|
-| Login CSRF / token injection trong SSO | SP-initiated: `state` ngẫu nhiên lưu cookie `__Host-` + ràng buộc PKCE-style; code dùng một lần, TTL ≤60 s, đổi qua S2S HMAC |
-| Replay code/HMAC | nonce + timestamp ±60 s, `subtle::ConstantTimeEq`, bảng nonce có TTL |
+| Login CSRF / token injection trong SSO | SP-initiated: `state` ngẫu nhiên lưu cookie `__Host-` + ràng buộc PKCE-style; code dùng một lần, TTL 60 s, LMS chỉ lưu SHA-256 của mã |
+| Dùng lại mã đăng nhập | bảng `sso_used_codes`, chèn nguyên tử: hai yêu cầu cùng lúc chỉ một cái được (`sso_flow.rs`) |
 | Đánh cắp session | cookie `__Host-` Secure HttpOnly SameSite=Lax; session id ngẫu nhiên 256 bit, DB chỉ lưu SHA-256; idle + absolute timeout; thu hồi khi LMS báo user inactive |
 | CSRF | SameSite + kiểm `Origin`/`Host` cho phương thức thay đổi + header tùy biến; không dùng GET để ghi |
 | XSS | Markdown → `pulldown-cmark` → **`ammonia` allow-list**; không cho HTML thô; CSP nghiêm (ARCHITECTURE §8); ảnh chỉ từ origin mình/data |

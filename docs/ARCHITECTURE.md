@@ -22,7 +22,7 @@ flowchart TB
   CD -->|/api/*, /ws| API[community-api<br/>Rust · Axum · Tokio<br/>systemd, 127.0.0.1:8090]
   API -->|SQLx pool 10| DB[(community-db<br/>PostgreSQL 17, Docker<br/>127.0.0.1:5433)]
   API --> FS[(/var/lib/community/uploads)]
-  API -->|HMAC S2S, loopback| LMS[lms-api 127.0.0.1:8080<br/>exchange / introspect]
+  API -->|chỉ đọc, view community_export| LMS[(database LMS)]
   subgraph inproc[Trong tiến trình community-api]
     HUB[WebSocket hub<br/>bounded channels]
     WK[Workers: outbox · notify · sync · cleanup]
@@ -44,7 +44,7 @@ community/                      (repo sản phẩm, tách khỏi research/)
 │  ├─ store/       SQLx: repository theo module, transaction helper, migrations
 │  ├─ services/    use case: qa, forum, moderation, notify, search, identity-sync, outbox
 │  ├─ realtime/    WebSocket hub, ring buffer, giao thức
-│  ├─ lms-client/  client S2S (HMAC) tới LMS + bản mock cho test
+│  ├─ lms/         đọc view của LMS (ADR-025); fake-lms/ là LMS giả cho staging và e2e
 │  ├─ api/         (bin) Axum router, extractor, middleware, OpenAPI, wiring, workers
 │  └─ test-support/ fixture, DB test harness, bộ test cô lập community
 ├─ web/            React + Vite + TS + Tailwind (build tĩnh)

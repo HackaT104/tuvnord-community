@@ -2,7 +2,7 @@
 use sqlx::PgPool;
 
 /// (tên, câu xóa theo lô). Mỗi lô là một transaction ngắn ⇒ không giữ khóa lâu.
-const RULES: [(&str, &str); 4] = [
+const RULES: [(&str, &str); 5] = [
     // Cửa sổ dài nhất đang dùng là 1 giờ.
     (
         "rate_limits",
@@ -19,6 +19,12 @@ const RULES: [(&str, &str); 4] = [
         "sessions",
         "DELETE FROM sessions WHERE ctid = ANY (ARRAY(
            SELECT ctid FROM sessions WHERE expires_at < now() - interval '7 days' LIMIT $1))",
+    ),
+    // Mã chỉ sống tối đa 5 phút ở LMS.
+    (
+        "sso_used_codes",
+        "DELETE FROM sso_used_codes WHERE ctid = ANY (ARRAY(
+           SELECT ctid FROM sso_used_codes WHERE used_at < now() - interval '1 day' LIMIT $1))",
     ),
     // Chỉ sự kiện ĐÃ xử lý; sự kiện hỏng (quá số lần thử) giữ lại để điều tra.
     (

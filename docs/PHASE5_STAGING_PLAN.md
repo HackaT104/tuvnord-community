@@ -121,9 +121,16 @@ S1–S3 cần trước ST3, các mục còn lại cần trước bước ghi tro
 | S7 | Người phụ trách mã LMS để chốt hợp đồng SSO | Bạn chỉ định | càng sớm càng tốt |
 
 ---
-## Tiến độ ST0 (2026-12-23) — CHƯA XONG
-**Yêu cầu mới của chủ dự án:** Community sẽ tích hợp vào LMS và dùng chung dữ liệu database. Điều này khác ADR-001 và DATABASE_DESIGN (đang chọn database riêng, không đọc trực tiếp LMS). **Chưa chốt:** (1) Community chỉ đọc dữ liệu LMS qua view, nội dung ở database riêng; hay (2) gộp vào database LMS ở schema riêng. Nếu chọn (2): `deploy/db/grants.sql` đang cấp quyền ghi cho mọi bảng trong `public`, phải sửa trước.
+## Tiến độ ST0 (2026-12-23)
+**Chủ dự án quyết định:** Community chỉ đọc dữ liệu LMS, bài viết ở database riêng (ADR-025). Vì vậy mục (a) của ST0 đổi từ client HTTP có chữ ký sang đọc view trong database LMS; LMS giả dùng chung file SQL đó. Các mục còn lại giữ nguyên.
 
-**Đã có mã:** client HTTP tới LMS (`crates/lms`), LMS giả (`crates/fake-lms`, không nằm trong gói production), `community-migrate`, số liệu vận hành ở `METRICS_BIND`, đồng bộ dừng sau 5 lỗi liên tiếp. Client HTTP có thể được thay bằng bản đọc database tùy quyết định trên; các phần còn lại giữ nguyên.
-**Cấu hình API mới:** `LMS_API_URL` (bắt buộc, https), `LMS_HMAC_KEY` (≥ 32 ký tự), `LMS_HMAC_KEY_ID`, `METRICS_BIND`. API không khởi động nếu database cũ hơn mã.
-**Còn lại:** quyết định dùng chung dữ liệu, tài liệu hợp đồng đăng nhập gửi bên LMS, ADR-025.
+| Mục | Kết quả |
+|---|---|
+| Kết nối LMS | `crates/lms`, `deploy/lms/community_export.sql` |
+| LMS giả | `crates/fake-lms`: mật khẩu từng tài khoản, khóa 15 phút sau 10 lần sai; không nằm trong gói production |
+| Migration | `community-migrate`: chỉ chạy bằng `community_owner`, từ chối khi database mới hơn; API không khởi động khi database cũ hơn mã |
+| Số liệu vận hành | `METRICS_BIND` (chỉ nhận địa chỉ trong máy), đường dẫn `/metrics` |
+| Tài liệu gửi LMS | `LMS_INTEGRATION.md` |
+
+**Còn thiếu để chạy với LMS thật:** cấu trúc bảng LMS để viết hai view, và một trang `/sso/authorize` do phía LMS thêm (S7).
+**Lưu ý cho staging:** LMS giả cần database riêng, cùng cluster hoặc khác đều được.

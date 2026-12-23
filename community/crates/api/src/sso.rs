@@ -12,7 +12,7 @@ use subtle::ConstantTimeEq;
 use crate::{
     AppState,
     error::AppError,
-    lms::{LmsError, pkce_challenge},
+    lms::{LmsError, code_hash, pkce_challenge},
     ratelimit,
     session::{self, cookie_value, random_token, set_cookie},
 };
@@ -87,6 +87,18 @@ pub async fn callback(
                 AppError::BadRequest("Phiên đăng nhập không hợp lệ")
             }
         })?;
+    // Đốt mã SAU khi LMS xác nhận: chỉ mã thật mới được lưu. Hai yêu cầu cùng lúc thì chỉ một cái chèn được.
+    let first =
+        sqlx::query("INSERT INTO sso_used_codes(code_hash) VALUES ($1) ON CONFLICT DO NOTHING")
+            .bind(code_hash(&q.code))
+            .execute(s.db.pool())
+            .await?
+            .rows_affected()
+            == 1;
+    if !first {
+        tracing::warn!("mã đăng nhập bị dùng lại");
+        return Err(AppError::BadRequest("Phiên đăng nhập không hợp lệ"));
+    }
     if !identity.is_active {
         return Err(AppError::Unauthenticated);
     }

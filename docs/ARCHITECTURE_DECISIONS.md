@@ -82,3 +82,9 @@
 **Khóa ở tầng DB:** role của API không có quyền UPDATE cột `scan`, và RLS không cho nó chèn một PDF đã ghi là sạch.
 **Đã cân nhắc:** `clamd` thường trực (nhanh hơn nhưng giữ 1–1,9 GB, VPS 3,8 GB không đủ); quét trong `community-api` (trần 512 MB sẽ dừng việc quét).
 **Đánh đổi:** người dùng chờ tới khoảng nửa phút mới tải được PDF; cần khoảng 1 GB RAM trống trong lúc quét. Tệp làm `clamscan` sập được quét riêng với thời gian chờ tăng dần, nên không chặn tệp khác.
+
+## ADR-025 — Đọc dữ liệu LMS qua view, nội dung ở database riêng (thay phần S2S của ADR-006)
+**Bối cảnh:** chủ dự án muốn Community dùng chung dữ liệu với LMS, và chọn phương án chỉ đọc.
+**Quyết định:** LMS xuất hai view và một bảng mã đăng nhập trong schema `community_export`; Community đọc bằng role `community_reader`. Đăng nhập vẫn theo luồng `state` + PKCE. Mã chỉ dùng một lần nhờ bảng `sso_used_codes` ở phía Community, vì Community không ghi được vào LMS.
+**Đã cân nhắc:** gộp vào database LMS ⇒ migration, sao lưu và sự cố của hai bên dính vào nhau. API HTTP có chữ ký HMAC (đã viết rồi bỏ) ⇒ LMS phải viết và bảo trì thêm hai API cùng khóa bí mật. Đọc thẳng bảng gốc ⇒ LMS không sửa được bảng mà không làm hỏng Community.
+**Đánh đổi:** Community phụ thuộc vào database LMS lúc đăng nhập và đồng bộ; lộ mật khẩu role đọc thì lộ tên, vai trò và ghi danh của mọi người dùng (không có email hay mật khẩu). Sai verifier không còn làm mã bị hủy, nhưng mã sống 60 giây và vẫn cần verifier nằm trong cookie của đúng trình duyệt.

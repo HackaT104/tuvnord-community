@@ -7,15 +7,14 @@ PIDF=/tmp/e2e_api.pid
 SCANF=/tmp/e2e_scan.pid
 export SCAN_LOCK=/tmp/e2e_scan.lock # test giữ khóa này để tạm dừng việc quét
 LMSF=/tmp/e2e_lms.pid
-LMS_USERS=/tmp/e2e_lms.json # tài khoản thử, mật khẩu ngẫu nhiên; test đọc và sửa tệp này
-LMS_KEY=e2e-only-key-not-secret-0123456789
+LMS_USERS=/tmp/e2e_lms_accounts.tsv # tên đăng nhập + mật khẩu ngẫu nhiên của tài khoản thử
 UPDIR=/tmp/e2e_uploads # thư mục riêng của e2e, xóa khi start/stop
 export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-55432}"
 api_start() {
   U=$PGHOST:$PGPORT
   DATABASE_URL=postgres://community_app@$U/e2e_real SEARCH_DATABASE_URL=postgres://community_search@$U/e2e_real \
-  WORKER_DATABASE_URL=postgres://community_worker@$U/e2e_real LMS_HMAC_KEY=$LMS_KEY LMS_AUTHORIZE_URL=http://127.0.0.1:8091/sso/authorize \
-  LMS_API_URL=http://127.0.0.1:8091/api/community METRICS_BIND=127.0.0.1:8092 \
+  WORKER_DATABASE_URL=postgres://community_worker@$U/e2e_real LMS_AUTHORIZE_URL=http://127.0.0.1:8091/sso/authorize \
+  LMS_DATABASE_URL=postgres://community_reader@$U/e2e_lms METRICS_BIND=127.0.0.1:8092 \
   ALLOWED_ORIGIN=http://127.0.0.1:4174 UPLOAD_DIR="$UPDIR" BIND=127.0.0.1:8090 \
   nohup "$ROOT/target/debug/community-api" >/tmp/e2e_api.log 2>&1 &
   echo $! > "$PIDF"
@@ -35,8 +34,10 @@ lms_stop() {
 }
 lms_start() {
   rm -f "$LMS_USERS"
-  "$ROOT/target/debug/fake-lms" init "$LMS_USERS" 2
-  FAKE_LMS_USERS="$LMS_USERS" LMS_HMAC_KEYS="1=$LMS_KEY" COMMUNITY_CALLBACK_URL=http://127.0.0.1:4174/auth/callback BIND=127.0.0.1:8091 RUST_LOG=info \
+  export FAKE_LMS_DATABASE_URL=postgres://postgres@$PGHOST:$PGPORT/e2e_lms
+  psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_lms WITH (FORCE)' -c 'CREATE DATABASE e2e_lms'
+  (umask 077; "$ROOT/target/debug/fake-lms" init 2 >"$LMS_USERS")
+  COMMUNITY_CALLBACK_URL=http://127.0.0.1:4174/auth/callback BIND=127.0.0.1:8091 RUST_LOG=info \
   nohup "$ROOT/target/debug/fake-lms" >/tmp/e2e_lms.log 2>&1 &
   echo $! > "$LMSF"
 }
@@ -70,7 +71,7 @@ stop)
   scan_stop
   lms_stop
   rm -rf "$UPDIR"
-  psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_real WITH (FORCE)' || true
+  psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_real WITH (FORCE)' -c 'DROP DATABASE IF EXISTS e2e_lms WITH (FORCE)' || true
   ;;
 *) echo "usage: $0 start|restart-api|stop" >&2; exit 2;;
 esac

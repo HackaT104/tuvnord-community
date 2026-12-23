@@ -274,7 +274,7 @@ async fn sync_batch(
     for lms_id in ids {
         let answer = lms.introspect(lms_id).await;
         streak = match &answer {
-            Err(LmsError::NotFound) | Ok(_) => 0,
+            Err(LmsError::NotFound | LmsError::BadData) | Ok(_) => 0,
             Err(_) => streak + 1,
         };
         match answer {

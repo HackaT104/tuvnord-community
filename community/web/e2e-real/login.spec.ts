@@ -1,24 +1,26 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-// Đăng nhập thật: trình duyệt → Community → trang LMS giả → đổi code qua HTTP có chữ ký → phiên.
-const USERS = "/tmp/e2e_lms.json";
-type Lms = { mode: string; users: { login: string; password: string; identity: { lms_user_id: string; is_active: boolean } }[] };
-const read = () => JSON.parse(readFileSync(USERS, "utf8")) as Lms;
-const setMode = (mode: string) => writeFileSync(USERS, JSON.stringify({ ...read(), mode }));
-const sql = (q: string) => execFileSync("psql", ["-U", "postgres", "-d", "e2e_real", "-Atc", q], { env: { PGHOST: "127.0.0.1", PGPORT: "55432", ...process.env } }).toString().trim();
+// Đăng nhập thật: trình duyệt → Community → trang LMS giả → Community đọc mã và hồ sơ từ database LMS → phiên.
+const env = { PGHOST: "127.0.0.1", PGPORT: "55432", ...process.env };
+const psql = (db: string, q: string) => execFileSync("psql", ["-U", "postgres", "-d", db, "-Atqc", q], { env }).toString().trim();
+const sql = (q: string) => psql("e2e_real", q);
+const lms = (q: string) => psql("e2e_lms", q);
+const password = (name: string) => readFileSync("/tmp/e2e_lms_accounts.tsv", "utf8").split("\n").find((l) => l.startsWith(`${name}\t`))!.split("\t")[1]!;
+const lmsBreak = () => lms("REVOKE USAGE ON SCHEMA community_export FROM community_reader");
+const lmsFix = () => lms("GRANT USAGE ON SCHEMA community_export TO community_reader");
 const metric = async (name: string) => Number((await (await fetch("http://127.0.0.1:8092/metrics")).text()).match(new RegExp(`^${name} (.+)$`, "m"))?.[1]);
 
-async function login(page: Page, name: string, password?: string) {
+async function login(page: Page, name: string, pw = password(name)) {
   await page.goto("/");
   await page.getByRole("link", { name: /Đăng nhập/ }).first().click();
   await page.getByLabel("Tên tài khoản thử").fill(name);
-  await page.getByLabel("Mật khẩu thử").fill(password ?? read().users.find((u) => u.login === name)!.password);
+  await page.getByLabel("Mật khẩu thử").fill(pw);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
 
-test.afterEach(() => setMode("ok"));
+test.afterEach(() => { lmsFix(); });
 
 test("đăng nhập qua LMS, thấy khóa học của mình; khởi động lại API lúc LMS sống hay chết đều không khóa ai", async ({ page }) => {
   await login(page, "hocvien1", "sai-mat-khau");
@@ -29,7 +31,7 @@ test("đăng nhập qua LMS, thấy khóa học của mình; khởi động lạ
   const session = (await page.context().cookies()).find((c) => c.name === "__Host-community_session")!;
   expect(session).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax" });
 
-  const id = read().users.find((u) => u.login === "hocvien1")!.identity.lms_user_id;
+  const id = lms("SELECT id FROM fake_lms.accounts WHERE login='hocvien1'");
   const status = () => sql(`SELECT status FROM users WHERE lms_user_id='${id}'`);
   // Chỉ làm người này quá hạn đồng bộ: người dùng có sẵn trong seed.sql không tồn tại ở LMS giả.
   const age = () => sql(`UPDATE users SET last_sync_at = now() - interval '1 hour', last_sync_attempt_at = now() - interval '1 hour' WHERE lms_user_id='${id}'`);
@@ -41,7 +43,7 @@ test("đăng nhập qua LMS, thấy khóa học của mình; khởi động lạ
   expect(status()).toBe("active");
   expect(await metric("community_lms_sync_last_ok_timestamp_seconds")).toBeGreaterThan(0);
 
-  setMode("wrong_route"); // 404 chung chung, không phải "không có người này"
+  lmsBreak();
   age();
   execFileSync("./e2e-real/stack.sh", ["restart-api"], { stdio: "inherit" });
   await expect.poll(() => metric("community_lms_sync_failed")).toBe(1);
@@ -50,7 +52,7 @@ test("đăng nhập qua LMS, thấy khóa học của mình; khởi động lạ
 });
 
 test("LMS hỏng lúc đăng nhập: báo lỗi tạm thời, không tạo phiên", async ({ page }) => {
-  setMode("down");
+  lmsBreak();
   const back = page.waitForResponse((r) => r.url().includes("/auth/callback"));
   await login(page, "hocvien2");
   expect((await back).status()).toBe(503);
@@ -58,9 +60,7 @@ test("LMS hỏng lúc đăng nhập: báo lỗi tạm thời, không tạo phiê
 });
 
 test("tài khoản đã bị khóa ở LMS thì không đăng nhập được", async ({ page }) => {
-  const d = read();
-  d.users.find((u) => u.login === "hocvien2")!.identity.is_active = false;
-  writeFileSync(USERS, JSON.stringify(d));
+  lms("UPDATE fake_lms.accounts SET is_active=false WHERE login='hocvien2'");
   const back = page.waitForResponse((r) => r.url().includes("/auth/callback"));
   await login(page, "hocvien2");
   expect((await back).status()).toBe(401);

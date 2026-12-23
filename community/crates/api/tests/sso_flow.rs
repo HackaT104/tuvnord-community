@@ -120,19 +120,6 @@ async fn callback_rejections() {
         .0,
         StatusCode::BAD_REQUEST
     );
-    // Code đã bị tiêu thụ ở lần thử sai bên trên ⇒ replay hợp lệ cũng thất bại.
-    assert_eq!(
-        send(
-            &e.app,
-            get(
-                &format!("/auth/callback?code={code}&state={state}"),
-                Some(&cookie)
-            )
-        )
-        .await
-        .0,
-        StatusCode::BAD_REQUEST
-    );
     // Code hết hạn.
     let (c2, s2, ch2, _) = begin(&e.app).await;
     let code2 = e.lms.issue_code(ident(true), &ch2);
@@ -185,6 +172,17 @@ async fn code_is_single_use_on_success() {
         send(&e.app, get(&uri, Some(&cookie))).await.0,
         StatusCode::BAD_REQUEST
     );
+    // Hai yêu cầu cùng lúc với cùng một mã: đúng một phiên.
+    let (cookie, state, challenge, _) = begin(&e.app).await;
+    let code = e.lms.issue_code(ident(true), &challenge);
+    let uri = format!("/auth/callback?code={code}&state={state}");
+    let (a, b) = tokio::join!(
+        send(&e.app, get(&uri, Some(&cookie))),
+        send(&e.app, get(&uri, Some(&cookie)))
+    );
+    let mut got = [a.0, b.0];
+    got.sort();
+    assert_eq!(got, [StatusCode::FOUND, StatusCode::BAD_REQUEST]);
 }
 
 #[tokio::test]

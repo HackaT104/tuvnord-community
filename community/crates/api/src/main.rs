@@ -1,7 +1,7 @@
 use std::{env, sync::Arc};
 
 use axum::serve::ListenerExt;
-use community_api::{AppState, attachments::Uploads, lms::client::HttpLms, ops, router};
+use community_api::{AppState, attachments::Uploads, lms::db::DbLms, ops, router};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 #[tokio::main]
@@ -11,11 +11,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
     // Cấu hình sai thì dừng ngay, trước khi chạm database.
-    let lms = Arc::new(HttpLms::new(
-        &env::var("LMS_API_URL")?,
-        &env::var("LMS_HMAC_KEY")?,
-        &env::var("LMS_HMAC_KEY_ID").unwrap_or_else(|_| "1".into()),
-    )?);
+    let lms = Arc::new(DbLms::new(&env::var("LMS_DATABASE_URL")?)?);
     let metrics = Arc::new(ops::Metrics::default());
     let metrics_bind = env::var("METRICS_BIND")
         .ok()

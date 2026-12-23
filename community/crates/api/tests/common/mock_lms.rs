@@ -1,11 +1,13 @@
-//! LMS trong bộ nhớ, chỉ dùng cho test. Client HTTP thật và LMS giả chạy riêng: crates/lms, crates/fake-lms.
-use std::{collections::HashMap, sync::Mutex};
-
-use community_api::lms::{
-    BoxFut, LmsClient, LmsError, LmsIdentity,
-    hmac_auth::{self, Verifier},
-    now_secs, pkce_challenge,
+//! LMS trong bộ nhớ, chỉ dùng cho test. Bản đọc database thật được thử ở crates/fake-lms.
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
+
+use community_api::lms::{BoxFut, LmsClient, LmsError, LmsIdentity, now_secs, pkce_challenge};
 use uuid::Uuid;
 
 struct Issued {
@@ -14,91 +16,51 @@ struct Issued {
     issued_at: i64,
 }
 
-/// Mock LMS: tự phát code (dùng 1 lần, TTL 60 s), kiểm HMAC/nonce thật như LMS sẽ làm.
+/// Như LMS thật: mã sống 60 giây và KHÔNG bị xóa khi dùng (Community chỉ đọc); dùng một lần là việc của callback.
+#[derive(Default)]
 pub struct MockLms {
-    key: Vec<u8>,
-    verifier: Verifier,
     codes: Mutex<HashMap<String, Issued>>,
     /// Trạng thái "hiện tại" của người dùng ở LMS (dùng cho introspect).
     profiles: Mutex<HashMap<Uuid, LmsIdentity>>,
-    pub clock_offset: Mutex<i64>,
+    pub down: AtomicBool,
 }
 
 impl MockLms {
-    pub fn new(key: &[u8]) -> Self {
-        Self {
-            key: key.to_vec(),
-            verifier: Verifier::new(key),
-            codes: Mutex::new(HashMap::new()),
-            profiles: Mutex::new(HashMap::new()),
-            clock_offset: Mutex::new(0),
-        }
-    }
-
     /// Mô phỏng LMS sau khi người dùng đăng nhập và xác nhận authorize.
     pub fn issue_code(&self, identity: LmsIdentity, challenge: &str) -> String {
         self.set_profile(identity.clone());
         let code = Uuid::now_v7().simple().to_string();
-        if let Ok(mut c) = self.codes.lock() {
-            c.insert(
-                code.clone(),
-                Issued {
-                    identity,
-                    challenge: challenge.to_string(),
-                    issued_at: now_secs(),
-                },
-            );
-        }
+        self.codes.lock().unwrap().insert(
+            code.clone(),
+            Issued {
+                identity,
+                challenge: challenge.to_string(),
+                issued_at: now_secs(),
+            },
+        );
         code
-    }
-
-    fn handle(&self, code: &str, verifier: &str) -> Result<LmsIdentity, LmsError> {
-        // Client ký thân yêu cầu; mock (đóng vai LMS) xác minh.
-        let body = format!("{code}|{verifier}");
-        let ts = now_secs() + self.clock_offset.lock().map(|g| *g).unwrap_or(0);
-        let nonce = Uuid::now_v7().to_string();
-        let sig = hmac_auth::sign(&self.key, ts, &nonce, body.as_bytes());
-        self.verifier
-            .verify(ts, &nonce, body.as_bytes(), &sig, now_secs())
-            .map_err(|_| LmsError::Auth)?;
-        let mut codes = self.codes.lock().map_err(|_| LmsError::Unavailable)?;
-        let issued = codes.remove(code).ok_or(LmsError::InvalidCode)?; // dùng 1 lần
-        if now_secs() - issued.issued_at > 60 || pkce_challenge(verifier) != issued.challenge {
-            return Err(LmsError::InvalidCode);
-        }
-        Ok(issued.identity)
     }
 
     /// Đặt/ghi đè trạng thái người dùng ở LMS (mô phỏng admin đổi ghi danh, khóa tài khoản...).
     pub fn set_profile(&self, identity: LmsIdentity) {
-        if let Ok(mut p) = self.profiles.lock() {
-            p.insert(identity.lms_user_id, identity);
-        }
-    }
-
-    fn handle_introspect(&self, id: Uuid) -> Result<LmsIdentity, LmsError> {
-        let body = id.to_string();
-        let ts = now_secs() + self.clock_offset.lock().map(|g| *g).unwrap_or(0);
-        let nonce = Uuid::now_v7().to_string();
-        let sig = hmac_auth::sign(&self.key, ts, &nonce, body.as_bytes());
-        self.verifier
-            .verify(ts, &nonce, body.as_bytes(), &sig, now_secs())
-            .map_err(|_| LmsError::Auth)?;
         self.profiles
             .lock()
-            .map_err(|_| LmsError::Unavailable)?
-            .get(&id)
-            .cloned()
-            .ok_or(LmsError::NotFound)
+            .unwrap()
+            .insert(identity.lms_user_id, identity);
     }
 
     /// Test: làm code hết hạn.
     pub fn age_codes(&self, secs: i64) {
-        if let Ok(mut c) = self.codes.lock() {
-            for i in c.values_mut() {
-                i.issued_at -= secs;
-            }
+        for i in self.codes.lock().unwrap().values_mut() {
+            i.issued_at -= secs;
         }
+    }
+
+    fn up(&self) -> Result<(), LmsError> {
+        if self.down.load(Ordering::SeqCst) {
+            return Err(LmsError::Unavailable);
+        }
+        Ok(())
     }
 }
 
@@ -108,10 +70,26 @@ impl LmsClient for MockLms {
         code: &'a str,
         verifier: &'a str,
     ) -> BoxFut<'a, Result<LmsIdentity, LmsError>> {
-        Box::pin(async move { self.handle(code, verifier) })
+        Box::pin(async move {
+            self.up()?;
+            let codes = self.codes.lock().unwrap();
+            let i = codes.get(code).ok_or(LmsError::InvalidCode)?;
+            if now_secs() - i.issued_at > 60 || pkce_challenge(verifier) != i.challenge {
+                return Err(LmsError::InvalidCode);
+            }
+            Ok(i.identity.clone())
+        })
     }
 
     fn introspect<'a>(&'a self, lms_user_id: Uuid) -> BoxFut<'a, Result<LmsIdentity, LmsError>> {
-        Box::pin(async move { self.handle_introspect(lms_user_id) })
+        Box::pin(async move {
+            self.up()?;
+            self.profiles
+                .lock()
+                .unwrap()
+                .get(&lms_user_id)
+                .cloned()
+                .ok_or(LmsError::NotFound)
+        })
     }
 }

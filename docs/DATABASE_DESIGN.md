@@ -3,7 +3,7 @@
 Phiên bản: 0.1-draft · Gate 4 · **Proposed**. DDL đầy đủ: `docs/db/schema_draft.sql` (32 bảng). Script kiểm chứng: `docs/db/verification/`.
 
 ## 1. Nguyên tắc
-1. **DB riêng** (`community-db`), không dùng chung instance/database với LMS (Phase 0 §14). Không FK chéo; tham chiếu LMS bằng UUID mềm.
+1. **DB riêng** (`community-db`), không dùng chung instance/database với LMS (Phase 0 §14); dữ liệu người dùng và ghi danh đọc từ view của LMS (ADR-025). Không FK chéo; tham chiếu LMS bằng UUID mềm.
 2. **ID:** UUIDv7 sinh ở ứng dụng cho thực thể công khai; `bigint IDENTITY` cho log append-only/khối lượng lớn (`chat_messages`, `outbox`, `modlog`, `notifications`) vì cần cursor đơn điệu.
 3. **`text` + `CHECK`** thay `ENUM` (dễ migrate, không `ALTER TYPE`). Giá trị hợp lệ nằm trong DB làm lớp bảo vệ cuối.
 4. **Toàn vẹn khai báo:** khóa ngoại phức hợp `(id, community_id)` để bài trả lời/bình luận/post **không thể** thuộc community khác cha của nó; `accepted_answer_id` phải thuộc đúng câu hỏi; `CHECK num_nonnulls = 1` thay cho liên kết đa hình lỏng lẻo.

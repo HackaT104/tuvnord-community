@@ -1070,8 +1070,7 @@ async fn sigterm_exits_cleanly_with_open_websockets() {
             "DATABASE_URL",
             format!("postgres://community_app@{hp}/{db}"),
         )
-        .env("LMS_HMAC_KEY", "test-only-key-not-secret-0123456789")
-        .env("LMS_API_URL", "http://127.0.0.1:1")
+        .env("LMS_DATABASE_URL", "postgres://x@127.0.0.1:1/x")
         .env("LMS_AUTHORIZE_URL", "http://127.0.0.1:1/a")
         .env("ALLOWED_ORIGIN", ORIGIN)
         .env("BIND", &bind)

@@ -217,6 +217,7 @@ async fn retention_deletes_only_expired_rows() {
            FROM (VALUES ('khoa-cu-1', interval '49 hours'), ('khoa-moi', interval '47 hours')) v(k,a);
          INSERT INTO sessions(id_hash,user_id,expires_at) SELECT sha256(k::bytea), '00000000-0000-4000-8000-000000000001', now()-a
            FROM (VALUES ('cu', interval '8 days'), ('moi', interval '6 days'), ('song', interval '-1 hour')) v(k,a);
+         INSERT INTO sso_used_codes VALUES (sha256('cu'), now()-interval '25 hours'), (sha256('moi'), now()-interval '23 hours');
          INSERT INTO outbox(event_type,payload,created_at,processed_at,attempts) VALUES
            ('cu','{}',now()-interval '9 days',now()-interval '8 days',0),
            ('moi','{}',now()-interval '9 days',now()-interval '6 days',0),
@@ -231,15 +232,19 @@ async fn retention_deletes_only_expired_rows() {
             ("rate_limits", 12001),
             ("idempotency_keys", 1),
             ("sessions", 1),
+            ("sso_used_codes", 1),
             ("outbox", 1)
         ]
     );
     let left: Vec<String> = sqlx::query_scalar(
         "SELECT bucket FROM rate_limits UNION ALL SELECT key FROM idempotency_keys
-         UNION ALL SELECT event_type FROM outbox UNION ALL SELECT 'phien' FROM sessions ORDER BY 1",
+         UNION ALL SELECT event_type FROM outbox UNION ALL SELECT 'phien' FROM sessions UNION ALL SELECT 'ma' FROM sso_used_codes ORDER BY 1",
     )
     .fetch_all(&seed)
     .await
     .unwrap();
-    assert_eq!(left, ["hong", "khoa-moi", "moi", "moi", "phien", "phien"]);
+    assert_eq!(
+        left,
+        ["hong", "khoa-moi", "ma", "moi", "moi", "phien", "phien"]
+    );
 }

@@ -316,7 +316,7 @@ async fn lms_failure_keeps_old_memberships() {
         None,
     );
     let cookie = login_ok(&e, id.clone()).await;
-    *e.lms.clock_offset.lock().unwrap() = 10_000; // lệch đồng hồ ⇒ HMAC bị từ chối ⇒ lỗi S2S
+    e.lms.down.store(true, std::sync::atomic::Ordering::SeqCst);
     age_sync(&e.seeder).await;
     let st = sync_stale(&e.db, e.lms.as_ref(), SyncPolicy::default())
         .await
