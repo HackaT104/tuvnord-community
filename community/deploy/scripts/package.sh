@@ -11,7 +11,7 @@ mkdir -p "$D/bin"
 for b in community-api community-scan community-migrate; do install -m 755 "$ROOT/target/release/$b" "$D/bin/"; done
 cp -R "$ROOT/web/dist" "$D/web"
 cp -R "$ROOT/deploy" "$D/deploy"
-rm -f "$D/deploy/scripts/package.sh" "$D/deploy/scripts/rehearsal.sh"
+rm -f "$D/deploy/scripts/package.sh" "$D"/deploy/scripts/rehearsal*.sh
 echo "$VER" >"$D/VERSION"
 # shellcheck disable=SC2094
 (cd "$D" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)

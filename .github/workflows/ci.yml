@@ -177,8 +177,15 @@ jobs:
           curl -sSfL -o caddy.tgz https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz
           echo "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  caddy.tgz" | sha256sum -c
           tar xzf caddy.tgz caddy && sudo install -m 755 caddy /usr/bin/caddy && caddy version
-      - name: Diễn tập cài đặt, nâng cấp, quay lui, sao lưu, khôi phục, cảnh báo
-        run: sudo --preserve-env=GITHUB_ACTIONS deploy/scripts/rehearsal.sh "$RUNNER_TEMP/pkg" "${GITHUB_SHA::12}" target/release/fake-lms
+      - run: echo "WEEK=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/clamav
+          key: clamav-${{ env.WEEK }}
+          restore-keys: clamav-
+      - name: Diễn tập (cài, nâng cấp, quay lui, sao lưu, khôi phục, cảnh báo, chat, quét virus, cô lập, mất máy)
+        timeout-minutes: 25
+        run: sudo --preserve-env=GITHUB_ACTIONS deploy/scripts/rehearsal.sh "$RUNNER_TEMP/pkg" "${GITHUB_SHA::12}" target/release/fake-lms "$(command -v node)" "$RUNNER_TEMP/clamav"
       - name: Lưu gói (chỉ gói đã diễn tập đạt)
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

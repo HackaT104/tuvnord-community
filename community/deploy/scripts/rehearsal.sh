@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Diễn tập các script triển khai trên máy CI dùng một lần (systemd + Docker thật, dữ liệu giả). KHÔNG chạy ở máy khác.
-# Dùng: rehearsal.sh <thư mục có gói A> <phiên bản A> <binary fake-lms>
+# Dùng: rehearsal.sh <thư mục có gói A> <phiên bản A> <binary fake-lms> <node> <thư mục giữ bộ mẫu virus giữa các lần chạy>
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "$(id -u)" = 0 ] && [ ! -e /etc/community ] || { echo "chỉ chạy bằng root trên máy CI trống" >&2; exit 2; }
-DIR="$(readlink -f "$1")" A="$2" FAKE="$(readlink -f "$3")"
+DIR="$(readlink -f "$1")" A="$2" FAKE="$(readlink -f "$3")" NODE="$4" SIGS="$5"
 W="$(mktemp -d)"
 H=community.test
 SITE="https://$H"
 CUR=/opt/community/current/deploy/scripts
-trap 'echo "HỎNG ở dòng $LINENO" >&2; journalctl -u community-api -u community-scan -u caddy -n 40 --no-pager -o cat; docker logs --tail 20 community-db' ERR
+trap 'echo "HỎNG ở dòng $LINENO" >&2; journalctl -u community-api -u community-scan -u community-freshclam -u caddy -n 40 --no-pager -o cat; docker logs --tail 20 community-db' ERR
 step() { printf '\n=== %s\n' "$*"; }
 ok() { echo "  đạt: $*"; }
 fail() { echo "  KHÔNG ĐẠT: $*" >&2; false; }
@@ -28,12 +28,13 @@ repack() {
   tar czf "$DIR/community-$1.tar.gz" -C "$W/p" "community-$1"
   (cd "$DIR" && sha256sum "community-$1.tar.gz" >"community-$1.tar.gz.sha256")
 }
-# Đăng nhập thật qua HTTPS và LMS giả; cookie phiên nằm trong $1.
+# Đăng nhập thật qua HTTPS và LMS giả; cookie phiên nằm trong $1, người dùng $2 (mặc định hocvien1).
 login() {
   rm -f "$1"
-  local loc back
+  local loc back u="${2:-hocvien1}" pw
+  pw="$(awk -v u="$u" '$1==u {print $2}' "$W/logins")"
   loc="$(curl -sf -c "$1" -o /dev/null -w '%{redirect_url}' "$SITE/auth/login")"
-  back="$(curl -s -o /dev/null -w '%{redirect_url}' --data-urlencode "login=hocvien1" --data-urlencode "password=$PASS" \
+  back="$(curl -s -o /dev/null -w '%{redirect_url}' --data-urlencode "login=$u" --data-urlencode "password=$pw" \
     -d "${loc#*\?}" http://127.0.0.1:8091/sso/authorize)"
   curl -sf -b "$1" -c "$1" -o /dev/null "$back"
 }
@@ -64,13 +65,18 @@ step "LMS giả (database riêng trong cùng cluster)"
 psqlc -c 'CREATE DATABASE fake_lms'
 FAKE_LMS_DATABASE_URL="postgres://postgres:$(cat /etc/community/db-superuser)@127.0.0.1:5433/fake_lms"
 export FAKE_LMS_DATABASE_URL
-PASS="$("$FAKE" init 3 | awk '$1=="hocvien1" {print $2}')"
+"$FAKE" init 3 >"$W/logins"
 echo "ALTER ROLE community_reader PASSWORD '$READER'" | psqlc
-COMMUNITY_CALLBACK_URL="$SITE/auth/callback" BIND=127.0.0.1:8091 "$FAKE" >"$W/fake.log" 2>&1 &
-FAKE_PID=$!
-sleep 1
+start_fake() {
+  COMMUNITY_CALLBACK_URL="$SITE/auth/callback" BIND=127.0.0.1:8091 "$FAKE" >"$W/fake.log" 2>&1 &
+  FAKE_PID=$!
+  sleep 1
+}
+start_fake
 
 step "Triển khai lần đầu ($A)"
+# Không bắt máy chủ ClamAV gửi lại cả bộ mẫu ở mỗi lần đẩy mã; freshclam vẫn cập nhật phần chênh.
+if ls "$SIGS"/*.c?d >/dev/null 2>&1; then install -p -m 644 -o clamav -g clamav "$SIGS"/*.c?d /var/lib/clamav/; fi
 "$W/a/deploy/scripts/deploy.sh" "$DIR/community-$A.tar.gz"
 eq "$(running)" "$A" "đang chạy $A"
 CA="$(find /var/lib/caddy -name root.crt | head -1)"
@@ -170,9 +176,14 @@ for _ in $(seq 30); do [ "$(status /api/me)" = 200 ] && break; sleep 1; done
 eq "$(status /api/me)" 200 "API tự nối lại"
 eq "$(systemctl show -p NRestarts --value community-api)" 0 "API không bị khởi động lại lần nào"
 
+. "$(dirname "$(readlink -f "$0")")/rehearsal_st2.sh"
+
 step "Tài nguyên lúc rảnh"
 systemctl show community-api -p MemoryCurrent -p MemoryPeak
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' community-db
 kill "$FAKE_PID"
+mkdir -p "$SIGS"
+cp -pf /var/lib/clamav/*.c?d "$SIGS/"
+chmod -R a+rX "$SIGS"
 trap - ERR
 printf '\nDIỄN TẬP ĐẠT\n'

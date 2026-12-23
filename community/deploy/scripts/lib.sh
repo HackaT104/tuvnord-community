@@ -58,4 +58,6 @@ activate() {
   systemctl enable -q community-api community-scan community-backup.timer community-check.timer community-freshclam.timer
   systemctl start community-backup.timer community-check.timer community-freshclam.timer
   systemctl restart community-api community-scan
+  # Máy mới chưa có bộ mẫu: tải ngay (chạy nền), không đợi tới đêm. Chưa có mẫu thì mọi PDF đều bị khóa.
+  [ -n "$(find /var/lib/clamav -name 'main.c?d')" ] || systemctl start --no-block community-freshclam
 }

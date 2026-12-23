@@ -1,4 +1,4 @@
-# Quét virus PDF (docs/VIRUS_SCAN_PLAN.md). CHƯA triển khai ở đâu; đo lại RAM/CPU trên staging trước.
+# Quét virus PDF (docs/VIRUS_SCAN_PLAN.md).
 # Cần: gói clamav; user hệ thống `community-scan` thuộc nhóm đọc được UPLOAD_DIR.
 [Unit]
 Description=TUV NORD Learning Community - virus scanner
@@ -25,9 +25,11 @@ CPUQuota=100%
 IOSchedulingClass=idle
 TasksMax=32
 
-# Xử lý tệp không tin cậy: không ra mạng (chỉ PostgreSQL trên localhost), chỉ đọc thư mục tệp.
+# Xử lý tệp không tin cậy: không ra mạng (chỉ PostgreSQL ở 127.0.0.1), chỉ đọc thư mục tệp.
 IPAddressDeny=any
-IPAddressAllow=localhost
+# Đúng một địa chỉ, không phải cả 127.0.0.0/8: systemd-resolved nghe ở 127.0.0.53 và DNS là một đường đưa dữ liệu ra ngoài.
+IPAddressAllow=127.0.0.1
+InaccessiblePaths=-/run/systemd/resolve -/run/dbus -/run/docker.sock
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ReadOnlyPaths=/var/lib/community/uploads
 ProtectSystem=strict
