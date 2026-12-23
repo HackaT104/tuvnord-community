@@ -44,3 +44,11 @@ Nơi nhận: tệp thực thi `/etc/community/alert`, nhận nội dung qua stdi
 | `/etc/community` | cấu hình và mật khẩu (0600, root), sinh ngẫu nhiên lúc cài |
 | `/var/lib/community/uploads` | tệp đính kèm |
 | volume Docker `community-pgdata` | database |
+
+## Dựng lại khi mất cả máy
+Cần: gói phát hành, một bản sao lưu nằm NGOÀI máy (quyết định S5, hiện chưa có), địa chỉ và mật khẩu đọc LMS.
+1. `install.sh` như máy mới. Mật khẩu database của Community được sinh mới, không cần giữ mật khẩu cũ.
+2. `deploy.sh <gói>`, cùng phiên bản hoặc mới hơn bản đã sao lưu.
+3. `restore.sh <thư mục sao lưu> --yes`. Mọi người phải đăng nhập lại.
+
+Bộ mẫu virus tự tải ngay sau lần triển khai đầu; trong lúc chờ, PDF mới bị khóa.

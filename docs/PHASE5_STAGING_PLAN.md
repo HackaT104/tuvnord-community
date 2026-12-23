@@ -142,3 +142,15 @@ Gói phát hành, unit, PostgreSQL, Caddy và các script nằm ở `community/d
 **Giới hạn:** dữ liệu diễn tập rất ít nên thời gian khôi phục không nói lên gì; nâng cấp mới thử giữa hai bản cùng lược đồ; chưa có bản sao lưu ngoài máy (S5) và chưa có nơi nhận cảnh báo (S4).
 
 **Trạng thái ghi danh LMS** (người của LMS suy ra, chưa đối chiếu mã): `active` và `completed` được đọc và viết; `withdrawn` chờ xác nhận chỉ đọc hay không xem được. `due_at` không phải hạn truy cập. Đã nhận cấu trúc bảng; hai view ở `community/deploy/lms/community_views.sql`.
+
+## Tiến độ ST2 (2026-12-23) — xong
+Bài diễn tập (`rehearsal.sh`, `rehearsal_st2.sh`) đạt 66 kiểm tra trên máy CI, chạy lại ở mỗi lần đẩy mã. Phần mới:
+- **Chat** qua HTTPS và WebSocket. Cắt kết nối nghe tin của API: khoảng 1 giây sau máy chủ báo trình duyệt tải lại, không mất tin.
+- **Quét virus** bằng bộ mẫu thật do `freshclam` tải: PDF chứa EICAR bị chặn, PDF sạch được mở khóa, khoảng 10 giây cho một đợt 2 tệp nhỏ. Đỉnh RAM 1.013–1.035 MB trên trần 1.300 MB.
+- **Thiếu RAM:** chỉ `clamscan` bị dừng; tệp vẫn khóa, được quét lại khi đủ RAM; API không bị ảnh hưởng.
+- **Cô lập:** unit quét không ra được internet, không hỏi được DNS, không ghi được vào thư mục tệp, không đọc được tệp mật khẩu. Unit API không ra được internet.
+- **Mất máy:** xóa sạch rồi dựng lại từ một bản sao lưu; câu hỏi, chat, tệp giống hệt.
+
+**Lỗi tìm ra và đã sửa:** `install.sh` để lại Caddyfile đã sửa khi Caddy không nạp được (có thể làm sập các trang khác ở lần khởi động sau); máy mới không có bộ mẫu virus tới 1 giờ sáng; unit quét còn hỏi được DNS.
+
+**Giới hạn:** dữ liệu rất ít; chưa đo dưới tải; unit API vẫn hỏi được DNS; chưa chạy với LMS thật; máy CI không phải VPS thật.
