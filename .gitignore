@@ -1,0 +1,16 @@
+# Chỉ giữ trên máy làm việc, KHÔNG đưa lên repo:
+# - research/: mã nguồn tham khảo của bên thứ ba (có GPL/AGPL)
+# - PHASE0_AUDIT: địa chỉ, cổng và điểm yếu của máy chủ production
+research/
+docs/PHASE0_AUDIT.md
+
+node_modules/
+target/
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.db
+.env*
+*.pem
+*.key

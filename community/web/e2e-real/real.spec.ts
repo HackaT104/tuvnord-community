@@ -1,0 +1,108 @@
+import { expect, test, type BrowserContext } from "@playwright/test";
+
+// e2e THẬT (trình duyệt → vite preview → community-api → PostgreSQL). Dữ liệu giả từ e2e-real/seed.sql.
+const A = "00000000-0000-7000-8000-00000000ca01";
+const B_QUESTION = "00000000-0000-7000-8000-0000000000b9";
+const COOKIE = "__Host-community_session";
+
+// Cookie __Host- bắt buộc Secure nên trình duyệt không nhận trên http://; gửi bằng header (cùng giá trị API kiểm tra).
+async function as(context: BrowserContext, n: 1 | 2 | 3 | 0) {
+  await context.setExtraHTTPHeaders(n === 0 ? {} : { cookie: `${COOKIE}=e2etoken${n}` });
+}
+
+test.describe.configure({ mode: "serial" });
+
+const TITLE = "Làm sao đánh giá rủi ro tài sản thông tin?";
+let questionUrl = "";
+
+test("Lan đặt câu hỏi → xem lại trong danh sách → tìm thấy bằng tìm kiếm (không dấu)", async ({ page, context }) => {
+  await as(context, 1);
+  await page.goto(`/c/${A}/ask`);
+  await page.getByLabel(/Tiêu đề/).fill(TITLE);
+  await page.getByLabel(/Nội dung/).fill("Tôi cần **quy trình** kiểm toán nội bộ cho ISMS.\n\n<script>alert(1)</script>");
+  await page.getByRole("button", { name: "Đăng câu hỏi" }).click();
+  await expect(page).toHaveURL(/\/q\//);
+  questionUrl = page.url();
+  await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();
+  await expect(page.locator("article strong", { hasText: "quy trình" })).toBeVisible();
+  await expect(page.locator("article script")).toHaveCount(0); // XSS bị lọc ở server
+
+  await page.goto(`/c/${A}`);
+  await expect(page.getByText(TITLE)).toBeVisible();
+
+  await page.goto(`/search?q=${encodeURIComponent("kiem toan")}&c=${A}`);
+  await expect(page.getByText(/kiểm toán|kiem toan/i).first()).toBeVisible();
+});
+
+test("Mai (moderator) trả lời; Lan thấy câu trả lời và vote (bền vững sau tải lại)", async ({ page, context }) => {
+  await as(context, 2);
+  await page.goto(questionUrl);
+  await page.getByLabel(/Câu trả lời của bạn/).fill("Dùng ma trận khả năng × tác động.");
+  await page.getByRole("button", { name: "Đăng trả lời" }).click();
+  await expect(page.getByRole("region", { name: /Trả lời của .*Mai/ })).toBeVisible();
+
+  await as(context, 1);
+  await page.goto(questionUrl);
+  const ans = page.getByRole("region", { name: /Trả lời của .*Mai/ });
+  await expect(ans).toContainText("ma trận");
+  await ans.getByRole("button", { name: /Hữu ích/ }).click();
+  await expect(ans.getByLabel("Điểm")).toHaveText("1");
+  await page.reload();
+  await expect(page.getByRole("region", { name: /Trả lời của .*Mai/ }).getByLabel("Điểm")).toHaveText("1"); // bền vững sau tải lại
+});
+
+test("Cô lập: Lan không thấy nội dung community B (UI và API đều 404)", async ({ page, context }) => {
+  await as(context, 1);
+  await page.goto(`/q/${B_QUESTION}`);
+  await expect(page.getByText("Không tìm thấy câu hỏi.")).toBeVisible();
+  await expect(page.getByText("Nội dung bí mật")).toHaveCount(0);
+  const r = await page.request.get(`/api/questions/${B_QUESTION}`);
+  expect(r.status()).toBe(404);
+  const s = await page.request.get(`/api/search?q=${encodeURIComponent("bí mật")}`);
+  expect(await s.text()).not.toContain("Tài liệu mật");
+});
+
+test("Chưa đăng nhập: API trả 401 và không rò rỉ dữ liệu", async ({ page, context }) => {
+  await as(context, 0);
+  const r = await page.request.get(`/api/questions/${B_QUESTION}`);
+  expect(r.status()).toBe(401);
+  expect(await r.text()).not.toContain("bí mật");
+});
+
+test("Diễn đàn: Lan tạo chủ đề và đăng bài trả lời", async ({ page, context }) => {
+  await as(context, 1);
+  await page.goto(`/c/${A}/forum/new`);
+  await page.getByLabel("Tiêu đề").fill("Phạm vi của ISMS nên gồm những gì?");
+  await page.getByLabel(/Nội dung/).fill("Bài mở đầu về phạm vi.");
+  await page.getByRole("button", { name: "Đăng chủ đề" }).click();
+  await expect(page).toHaveURL(/\/t\//);
+  await expect(page.getByText("Bài mở đầu về phạm vi.")).toBeVisible();
+  await page.getByLabel(/Bài viết của bạn/).fill("Bổ sung: ranh giới vật lý.");
+  await page.getByRole("button", { name: "Đăng bài" }).click();
+  await expect(page.getByText("Bổ sung: ranh giới vật lý.")).toBeVisible();
+});
+
+test("Kiểm duyệt: Lan báo cáo câu trả lời của Mai → Mai gỡ → nội dung biến mất; Lan không vào được hàng đợi", async ({ page, context }) => {
+  // Lan báo cáo câu hỏi của chính Mai? Mai đã trả lời; Lan báo cáo câu trả lời đó.
+  await as(context, 1);
+  await page.goto(questionUrl);
+  const ans = page.getByRole("region", { name: /Trả lời của .*Mai/ });
+  await ans.getByRole("button", { name: "Báo cáo" }).click();
+  await ans.getByLabel("Lý do báo cáo").fill("Quảng cáo trá hình");
+  await ans.getByRole("button", { name: "Gửi báo cáo" }).click();
+  await expect(ans.getByText("Đã gửi báo cáo")).toBeVisible();
+
+  const forbidden = await page.request.get(`/api/communities/${A}/review-queue`);
+  expect(forbidden.status()).toBe(403); // thành viên thường không xem được hàng đợi
+
+  await as(context, 2);
+  await page.goto(`/c/${A}/moderation`);
+  await expect(page.getByText("Quảng cáo trá hình")).toBeVisible();
+  await page.getByLabel(/Lý do \(bắt buộc/).first().fill("Vi phạm quy định");
+  await page.getByRole("button", { name: "Gỡ nội dung" }).click();
+  await expect(page.getByText("Quảng cáo trá hình")).toHaveCount(0);
+
+  await as(context, 1);
+  await page.goto(questionUrl);
+  await expect(page.getByText("Dùng ma trận")).toHaveCount(0);
+});

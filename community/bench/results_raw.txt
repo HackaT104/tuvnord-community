@@ -1,0 +1,13 @@
+NOTICE:  list-community | community_worker | n=200 p50=0.05ms p95=0.08ms max=1.01ms avgrows=20
+NOTICE:  list-community | community_app | n=200 p50=0.12ms p95=0.17ms max=1.29ms avgrows=20
+NOTICE:  fts-one-community | community_worker | n=200 p50=11.56ms p95=29.70ms max=38.62ms avgrows=20
+NOTICE:  fts-one-community | community_app | n=200 p50=5.37ms p95=55.69ms max=59.18ms avgrows=20
+NOTICE:  fts-all-visible | community_worker | n=200 p50=29.55ms p95=31.76ms max=54.51ms avgrows=20
+NOTICE:  fts-all-visible | community_app | n=200 p50=66.55ms p95=67.79ms max=80.89ms avgrows=20
+NOTICE:  trgm-dup-suggest | community_worker | n=200 p50=47.06ms p95=108.77ms max=121.53ms avgrows=5
+NOTICE:  trgm-dup-suggest | community_app | n=200 p50=12.52ms p95=282.37ms max=286.25ms avgrows=5
+NOTICE:  fts7-terms-all-visible | community_worker | n=200 p50=24.68ms p95=25.20ms max=31.34ms avgrows=20
+NOTICE:  fts7-terms-all-visible | community_app | n=200 p50=69.23ms p95=71.75ms max=79.60ms avgrows=20
+NOTICE:  fts7-terms-all-visible | community_worker | n=200 p50=24.89ms p95=25.56ms max=31.48ms avgrows=20
+NOTICE:  fts7-terms-all-visible | community_app | n=200 p50=68.83ms p95=70.35ms max=77.63ms avgrows=20
+NOTICE:  fts7-terms-explicit-filter+RLS | community_app | n=200 p50=58.28ms p95=59.72ms max=65.90ms avgrows=20

@@ -1,0 +1,35 @@
+/** Icon nét mảnh tự vẽ (không tải từ ngoài). Luôn ẩn với trình đọc màn hình: chữ đi kèm mới là tên. */
+const PATHS = {
+  clip: "M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7",
+  file: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6",
+  close: "M6 6l12 12M18 6 6 18",
+  home: "M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5",
+  help: "M12 21a9 9 0 1 0-8-5l-1 5 5-1a9 9 0 0 0 4 1ZM9.8 9.5a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.6M12 16h.01",
+  forum: "M4 5h12v8H9l-4 3v-3H4zM19 9h1v8h-1v3l-4-3h-5",
+  chat: "M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5",
+  shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
+  logout: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l4 4",
+  menu: "M4 7h16M4 12h16M4 17h10",
+  send: "M4 12 20 4l-5 16-4-7zM11 13l9-9",
+  plus: "M12 5v14M5 12h14",
+  back: "M14 6l-6 6 6 6",
+  up: "M12 19V6M6 11l6-6 6 6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  tag: "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
+  flame: "M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 .5 1.500 1.500 2 2 2 .5-2.500-.5-5 1-8Z",
+  like: "M7 11v9H4v-9zM7 11l4-7c1.500 0 2.500 1 2.200 2.800L12.600 10H18a2 2 0 0 1 2 2.400l-1.300 6A2 2 0 0 1 16.700 20H7",
+  link: "M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
+  clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 8v4l3 2",
+  bold: "M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z",
+  list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
+  quote: "M5 5v14M10 8h9M10 12h9M10 16h5",
+  code: "M9 7l-5 5 5 5M15 7l5 5-5 5",
+  pen: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  people: "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500",
+} as const;
+export function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof PATHS; className?: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>;
+}

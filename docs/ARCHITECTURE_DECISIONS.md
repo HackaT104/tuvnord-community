@@ -1,0 +1,78 @@
+# ARCHITECTURE DECISIONS (ADR-001…015) — Proposed, chờ Gate 4
+
+Định dạng: Quyết định · Lý do/bằng chứng · Đã cân nhắc · Hệ quả/rủi ro. Mọi ADR trạng thái **Proposed**.
+
+**ADR-001 Triển khai:** `community-api` systemd + Postgres Docker riêng + Caddy phục vụ static. *Lý do:* khớp mô hình LMS (Phase 0), VPS không có Rust/Node. *Thay thế:* Docker cho API (tốn RAM/phức tạp), chung DB với LMS (vi phạm cô lập). *Rủi ro:* RAM VPS 3.8 GiB chung — cần đo staging.
+
+**ADR-002 Workspace:** 6–7 crate (domain/store/services/realtime/lms-client/api/test-support). *Lý do:* Lemmy tách lớp tương tự (Source-verified) nhưng ta giữ ít crate để build nhanh. *Thay thế:* một crate (khó tách policy thuần), >15 crate (build chậm).
+
+**ADR-003 DB:** SQLx (truy vấn kiểm tra lúc biên dịch, `.sqlx` offline), UUIDv7 ở ứng dụng, bigint identity cho log, `text+CHECK`. *Thay thế:* Diesel (Lemmy dùng; ta ưu tiên SQL tường minh), SeaORM. *Hệ quả:* migration viết tay.
+
+**ADR-004 Realtime:** hub trong tiến trình, event_id = outbox id, ring buffer, `resync_required`, kênh có biên. *Lý do:* 1 instance; Zulip dùng event queue tương tự (Source-verified). *Thay thế:* Redis pub/sub (chưa có bằng chứng cần). *Rủi ro:* mất trạng thái hub khi restart → client resync; scale ngang cần đổi sang LISTEN/NOTIFY hoặc broker (hoãn).
+
+**ADR-005 Phân quyền:** policy thuần ở `domain` + RLS theo community làm lớp 2. *Bằng chứng:* RLS 5/5 ca (DATABASE_DESIGN §7). *Thay thế:* chỉ ứng dụng (một lỗi = lộ chéo community). *Rủi ro:* quên `SET LOCAL` → 0 dòng; role superuser bỏ qua RLS → kiểm lúc khởi động.
+
+**ADR-006 SSO:** SP-initiated code flow + state + exchange HMAC. *Lý do:* chống login CSRF. Cần thay đổi LMS (xem LMS_INTEGRATION).
+
+**ADR-007 Session:** opaque, server-side, lưu hash, cookie `__Host-`. *Thay thế:* JWT (khó thu hồi). LMS dùng server-side session (Phase 0) nên nhất quán.
+
+**ADR-008 Tìm kiếm:** FTS `simple` + `unaccent` + `pg_trgm` trong Postgres. *Bằng chứng:* kiểm chứng tiếng Việt (DATABASE_DESIGN §7). *Thay thế:* Elasticsearch/Meilisearch (thêm dịch vụ, chưa cần). *Hạn chế:* không stemming; mơ hồ dấu.
+
+**ADR-009 Markdown:** `pulldown-cmark` + `ammonia` allow-list; lưu nguồn Markdown + HTML đã sanitize; CSP. *Rủi ro:* MPL-2.0 qua ammonia (chấp nhận).
+
+**ADR-010 API contract:** REST JSON + OpenAPI (`utoipa`) sinh client TS; WebSocket tách riêng. *Rủi ro:* nâng utoipa 6 chưa đánh giá.
+
+**ADR-011 Tác vụ nền:** outbox bền + worker trong tiến trình + advisory lock. *Thay thế:* hàng đợi ngoài (chưa cần). Tránh `spawn` bắn-rồi-quên cho việc không được mất.
+
+**ADR-012 Rate limiting:** bảng PG, theo user/IP, cửa sổ trượt. *Thay thế:* Redis (hoãn). Cần đo chi phí ghi ở tải cao.
+
+**ADR-013 Frontend:** React+Vite+TS+Tailwind+shadcn, build tĩnh, Caddy phục vụ, cùng origin với API (tránh CORS). Chi tiết DESIGN_SYSTEM.
+
+**ADR-014 Phát hành/rollback:** releases/ + symlink; migration expand/contract; `pg_dump` trước migrate và đã thử restore.
+
+**ADR-015 Build/CI:** build ngoài VPS, baseline CPU (không `target-cpu=native`), `--locked`, `cargo deny/audit/auditable`, `sqlx prepare --check`, test tích hợp với Postgres thật 17.
+
+**ADR-016 Đường truy vấn tìm kiếm bỏ RLS (đã áp dụng ở S5):** tìm kiếm và gợi ý trùng lặp chạy bằng pool riêng, role `community_search` — `NOSUPERUSER BYPASSRLS`, chỉ `SELECT` trên các bảng/cột cần thiết (không ghi, không đọc `sessions`/`outbox`/`content_revisions`/`lms_user_id`). *Lý do (có đo):* dưới RLS planner không dùng được index GIN (`@@` không leakproof), từ hiếm trên 200k câu hỏi tốn 215 ms thay vì ≈ 15 ms (BENCHMARK_S5_SEARCH). *Bù lại:* quyền tính tường minh trong service (`ELIGIBLE_SQL`: membership còn hạn, user active, không suspend) và truyền vào mọi nhánh `community_id = ANY($1)`; có test cô lập (người ngoài, suspend, hết hạn, nội dung hidden/pending/deleted), mutation test, test role không ghi được, và guard khởi động `assert_search_role_safe` (từ chối superuser/role có quyền ghi). Không đặt `SEARCH_DATABASE_URL` ⇒ tìm kiếm chạy qua RLS (đúng nhưng chậm). *Rủi ro còn lại:* một lỗi trong `ELIGIBLE_SQL`/bộ lọc sẽ lộ chéo community mà RLS không chặn thay — vì vậy mọi thay đổi SQL tìm kiếm cần chạy lại `search_s5`. *Thay thế đã cân nhắc:* hàm SECURITY DEFINER (vẫn bị FORCE RLS), materialized scope (phức tạp), chấp nhận chậm (không đạt).
+
+
+## ADR-017 — Bảo vệ quá tải bằng timeout kết nối/câu lệnh và 503 (S9)
+**Bối cảnh:** đo ở 64 người dùng đồng thời, tìm kiếm từ phổ biến xếp hàng ≈ 2,3 s và kéo chậm mọi endpoint; lỗi pool/timeout trả 500.
+**Quyết định:** `acquire_timeout` 3 s (pool chính) / 2 s (tìm kiếm); `statement_timeout` 10 s / 3 s / 30 s (worker); `PoolTimedOut` và SQLSTATE `57014` ⇒ HTTP 503 (client thử lại). Dispatcher outbox chạy liên tục khi lô đầy.
+**Đánh đổi:** quá tải làm một phần yêu cầu thất bại (≈ 3 % tìm kiếm trong hỗn hợp, 25 % khi 64 client chỉ tìm kiếm) thay vì chậm cho tất cả. Ngưỡng là giá trị khởi điểm đo trên 4 vCPU dùng chung, **chưa hiệu chỉnh trên VPS thật**. Chưa có giới hạn đồng thời theo endpoint hay cache — là phương án tiếp theo nếu số liệu thật cần.
+
+## ADR-018 — Giới hạn ghi theo người dùng và cổng đồng thời cho tìm kiếm (Phase 4 T0)
+**Quyết định:** (1) middleware `write_limit`: mọi POST/PUT/PATCH/DELETE `/api/*` (trừ logout) của một phiên hợp lệ dùng chung bucket `write:user:<id>`, 120/60 s; bucket riêng (tạo bài, vote) giữ nguyên. (2) Semaphore 8 chỗ cho tìm kiếm + gợi ý; hết chỗ ⇒ 503 ngay, **trước** bộ đếm rate limit (không trừ hạn mức người dùng).
+**Bằng chứng:** A/B trong BENCHMARK_S9_API (bổ sung T0). **Đánh đổi:** thêm một lần tra phiên + một lần ghi `rate_limits` cho mỗi thao tác ghi (chưa đo A/B riêng); 120 và 8 là giá trị khởi điểm; cổng nằm trong tiến trình (đúng với 1 instance, ADR-004). Cổng không công bằng theo người dùng: một người có thể chiếm nhiều chỗ trong hạn mức 60 tìm kiếm/phút.
+
+## ADR-019 — Chat: id theo thứ tự commit, con trỏ đã đọc, quyền theo kênh (Phase 4 T1)
+**Quyết định:** (1) `chat_messages.id` (bigint) là cursor; mọi đường cấp id khóa hàng `chat_topics` trước, nên trong một topic thứ tự id = thứ tự commit. (2) Tin được duyệt nhận id mới. (3) `uid` (uuid) là định danh ổn định cho sửa/báo cáo/kiểm duyệt. (4) Chưa đọc = đếm từ con trỏ, dừng ở 100, không lưu hàng cho mỗi (user, tin). (5) RLS theo kênh qua `visible_channels()`; `channel_id` nhân bản xuống tin nhắn, FK kép bảo đảm khớp topic.
+**Đánh đổi:** gửi tin trong CÙNG topic bị tuần tự hóa (chưa đo trần thông lượng, sẽ đo ở T3). Thứ tự id chỉ bảo đảm trong một topic, không bảo đảm giữa các topic ⇒ **T2 không được dùng `max(id)` toàn cục làm điểm resume.** Rủi ro tương tự với `outbox.id` (ADR-004: event_id = outbox id): phải xử lý khi thiết kế hub.
+
+## ADR-020 — Realtime: NOTIFY từ outbox, điểm nối `epoch.seq`, kiểm quyền lúc phát (Phase 4 T2; sửa ADR-004)
+**Quyết định:**
+1. Nguồn sự kiện là trigger `AFTER INSERT` trên `outbox` gọi `pg_notify` (chỉ với `chat.*`). PostgreSQL chỉ phát khi commit và theo thứ tự commit. Hub KHÔNG đọc outbox theo id: id cấp trước commit nên `id > N` có thể sót. Worker thông báo không liên quan, hub vẫn chạy khi worker tắt.
+2. Id sự kiện là `epoch.seq` do hub cấp, client coi là chuỗi mờ. `epoch` đổi khi khởi động lại hoặc khi có thể đã sót (mất LISTEN, ba lần không đọc được nội dung) ⇒ `resync_required`. Không bao giờ âm thầm sót.
+3. Một ring buffer chung cho cả hub (chỉ định danh), không phải mỗi người dùng một cái: bộ nhớ không phụ thuộc số người. Vì vậy client không cần gửi `ack{event_id}` như FEATURE_SPEC; `ack` giờ là phản hồi của máy chủ cho `send`.
+4. Quyền và phiên kiểm lại bằng MỘT truy vấn cho mỗi sự kiện (`chat_audience`), không cache. Nội dung đọc lại lúc phát, dưới danh nghĩa một người nhận (RLS vẫn là lớp hai).
+**Đánh đổi:** `NOTIFY` tuần tự hóa phần commit của các transaction có thông báo trong cùng database, và dispatcher xử lý tuần tự từng sự kiện ⇒ trần thông lượng **chưa đo, T3 phải đo**. LISTEN cần kết nối trực tiếp (không qua PgBouncer transaction mode). Vé và ring nằm trong bộ nhớ: khởi động lại ⇒ client xin vé mới và tải lại.
+**Mở rộng ngang:** mỗi instance tự nghe NOTIFY nên nhận đủ sự kiện, nhưng vé và ring là của riêng từng instance ⇒ vẫn cần sticky session. Chưa thử; giữ 1 instance (D15).
+
+## ADR-021 — Ngưỡng và cách phát của hub theo số đo (Phase 4 T3)
+**Quyết định:** (1) Dispatcher gom các sự kiện đã đến (≤ 128, không chờ thêm), mỗi kênh một lần kiểm quyền + một lần đọc nội dung, 4 kênh song song, **pool DB riêng 5 kết nối**. Quyền vẫn kiểm sau commit và ngay trước khi phát; thứ tự phát giữ nguyên. (2) `TCP_NODELAY`; `SO_SNDBUF` 64 KB (kernel nhân đôi) cho mọi kết nối của API. (3) Giữ trần mặc định 2.000 kết nối, đổi bằng `WS_MAX_CONNS`; giữ hàng đợi 256, vòng đệm 10.000, chat 30 tin/phút.
+**Bằng chứng:** `benchmarks/BENCHMARK_T3_WS.md`: 5.000 kết nối vẫn chạy với 110 MB RSS trong môi trường thử; chưa nâng trần vì chưa biết RAM VPS và chưa soak.
+**Ngưỡng cần xem lại thiết kế:** duy trì > 200 tin/giây toàn hệ thống. Khi đó tối ưu đường GỬI trước (số truy vấn và commit mỗi tin), không phải hub.
+**Đánh đổi:** `SO_SNDBUF` áp cho cả phản hồi HTTP; chấp nhận được vì Caddy ở cùng máy. Tổng kết nối PG tối đa của tiến trình: 10 + 5 (tìm kiếm) + 3 (worker) + 5 = 23.
+**Yêu cầu cho P5/P6:** sau Caddy, client chậm sẽ dồn dữ liệu ở bộ đệm TCP của **Caddy**; cần giới hạn RAM/`tcp_wmem` ở đó và đo lại. Chưa đụng tới Caddy hay VPS.
+
+## ADR-022 — Giảm chi phí mỗi tin chat (Phase 4 T8)
+**Bối cảnh:** ở 300 tin/giây, p95 dao động 43–873 ms qua ba lần chạy. Mỗi tin tốn khoảng 9 ms CPU PostgreSQL và 4 commit xuống đĩa.
+**Quyết định:** hàm quyền dùng trong RLS viết bằng plpgsql; `rate_limits` UNLOGGED; `last_seen_at` ghi tối đa mỗi phút.
+**Kết quả (cùng máy, cùng bài đo):** p95 ở 300 tin/giây 7–9 ms; 500: 11–13 ms; 800: 21–43 ms (`benchmarks/BENCHMARK_T8_SOAK.md`). Chi phí CPU PostgreSQL giảm từ 2,4–2,8 xuống 1,1 nhân ở 300 tin/giây.
+**Thay cho ngưỡng ở ADR-021:** xem lại thiết kế khi duy trì > 500 tin/giây.
+**Đánh đổi:** database sập thì bộ đếm giới hạn tần suất về 0.
+
+## ADR-023 — Tự dừng khóa tài khoản khi LMS trả sai hàng loạt
+**Bối cảnh:** đồng bộ khóa tài khoản và thu hồi phiên ngay khi LMS báo không tìm thấy. LMS trả sai (database chưa sẵn sàng, đổi khóa định danh) sẽ khóa dần mọi người. Bài chạy bền đầu tiên ở T8 đã gặp đúng tình huống này.
+**Quyết định:** gom cả lượt rồi mới khóa; không khóa ai khi vượt 10% của lượt hoặc 10% tài khoản trong 24 giờ (tối thiểu 5 người). Không có trạng thái "đã ngắt" phải mở lại bằng tay.
+**Đã cân nhắc:** chỉ xét theo lượt ⇒ LMS sai 9% vẫn khóa hết mọi người sau vài giờ, nên có thêm mức cộng dồn.
+**Đánh đổi:** thu hồi hàng loạt có thật bị hoãn cho tới khi người vận hành nâng ngưỡng.

@@ -1,0 +1,128 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    working-directory: community
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test trên PostgreSQL 17)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_ADMIN_URL: postgres://postgres@127.0.0.1:5432/postgres
+      TEST_HOST_PORT: 127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Cài toolchain theo rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            community/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('community/Cargo.lock', 'community/rust-toolchain.toml') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tạo role DB (một lần cho cluster)
+        run: psql "$TEST_ADMIN_URL" -v ON_ERROR_STOP=1 -f deploy/db/roles.sql
+      - name: Test (bắt buộc có DB; fail nếu test bị bỏ qua)
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked -- --nocapture 2>&1 | tee test.log
+          if grep -q "SKIPPED" test.log; then echo "::error::Có test bị bỏ qua vì thiếu biến môi trường"; exit 1; fi
+      - name: Build release (CPU baseline, không target-cpu=native)
+        run: cargo build --release --locked -p community-api
+
+  supply-chain:
+    name: cargo deny + audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install --locked cargo-deny cargo-audit
+      - run: cargo deny check
+      - run: cargo audit
+
+  web:
+    name: Frontend (lint, typecheck, test, build, a11y e2e)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: community/web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: community/web/package-lock.json
+      - run: npm ci
+      - name: Kiểm kiểu TS khớp openapi.json (không lệch)
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/lib/api-types.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          CI: "true"
+
+  e2e-real:
+    name: e2e thật (web + community-api + PostgreSQL 17)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: community/web/package-lock.json
+      - run: psql -U postgres -v ON_ERROR_STOP=1 -f deploy/db/roles.sql
+      - run: cargo build --locked -p community-api
+      - run: npm ci
+        working-directory: community/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: community/web
+      - run: npm run e2e:real
+        working-directory: community/web
+        env:
+          CI: "true"
