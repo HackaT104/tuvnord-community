@@ -50,8 +50,16 @@ if (await send(2)) throw new Error("tin 2 phải tới thẳng");
 process.exit(0);
 EOF
 # Cắt đúng kết nối mà API dùng để nghe tin mới: tin gửi trong lúc nối lại không được mất âm thầm.
-that "cắt được kết nối nghe tin" test "$(psqlc -d community -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'community' AND query ILIKE 'LISTEN%'")" = 1
-that "học viên gửi, giảng viên nhận được hoặc được báo tải lại" env NODE_EXTRA_CA_CERTS="$W/ca.crt" "$NODE" "$W/chat.mjs" "$SITE" "$CH" "$TP" "$(ticket "$W/jar")" "$(ticket "$W/gv")"
+cut_listener() { # chờ tối đa 30 giây: API có thể còn đang nối lại sau bước khởi động PostgreSQL
+  for _ in $(seq 60); do
+    [ "$(psqlc -d community -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'community' AND query ILIKE 'LISTEN%'")" = 1 ] && return 0
+    sleep 0.5
+  done
+  return 1
+}
+TK1="$(ticket "$W/jar")" TK2="$(ticket "$W/gv")"
+that "cắt được kết nối nghe tin" cut_listener
+that "học viên gửi, giảng viên nhận được hoặc được báo tải lại" env NODE_EXTRA_CA_CERTS="$W/ca.crt" "$NODE" "$W/chat.mjs" "$SITE" "$CH" "$TP" "$TK1" "$TK2"
 eq "$(curl -sf -b "$W/gv" "$SITE/api/chat-topics/$TP/messages?limit=100" | grep -o 'Tin [12] qua WebSocket' | sort -u | wc -l)" 2 "tải lại thì thấy đủ cả hai tin"
 
 step "Bộ mẫu virus thật (freshclam)"
