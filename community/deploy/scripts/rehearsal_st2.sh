@@ -106,10 +106,11 @@ EOF
 chmod 755 /opt/community/probe.sh
 install -d -m 777 /var/tmp/community-thu
 probe_in() { # $1 = unit gốc; chạy bằng user community để quyền tệp thông thường không che mất lớp cô lập
-  sed -E "s|^ExecStart=.*|ExecStart=/opt/community/probe.sh|; s|^User=.*|User=community|; /^(Restart|RestartSec|StateDirectory|StateDirectoryMode|EnvironmentFile)=/d; s|^\[Service\]|[Service]\nType=oneshot|" \
+  sed -E "s|^ExecStart=.*|ExecStart=/opt/community/probe.sh|; s|^User=.*|User=community|; /^(Restart|RestartSec|StateDirectory|StateDirectoryMode|EnvironmentFile)=/d; s|^\[Service\]|[Service]\nType=oneshot\nRemainAfterExit=yes|" \
     "/etc/systemd/system/$1.service" >/run/systemd/system/community-probe.service
   systemctl daemon-reload
-  systemctl start community-probe
+  systemctl restart community-probe # RemainAfterExit: xong mà không giữ lại thì systemd quên InvocationID
+  journalctl --sync
   journalctl _SYSTEMD_INVOCATION_ID="$(systemctl show -p InvocationID --value community-probe)" -o cat --no-pager | grep internet= | sed 's/ *$//'
 }
 eq "$(runuser -u community -- /opt/community/probe.sh | sed 's/ *$//')" \
@@ -118,6 +119,7 @@ eq "$(probe_in community-scan)" \
   "internet=chặn dns=chặn database=được đọc-tệp=được ghi-tệp=chặn ghi-chỗ-khác=chặn xem-tiến-trình-khác=chặn bí-mật=chặn" "trong unit quét"
 eq "$(probe_in community-api | sed 's/dns=[^ ]* //')" \
   "internet=chặn database=được đọc-tệp=được ghi-tệp=được ghi-chỗ-khác=chặn xem-tiến-trình-khác=chặn bí-mật=chặn" "trong unit API"
+systemctl stop community-probe
 rm -rf /run/systemd/system/community-probe.service /opt/community/probe.sh /var/tmp/community-thu
 find /var/lib/community/uploads -name 'thu-*' -delete
 systemctl daemon-reload

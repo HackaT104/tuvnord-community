@@ -27,6 +27,8 @@ say "gói hệ thống"
 systemctl mask --now clamav-freshclam.service 2>/dev/null || systemctl mask clamav-freshclam.service
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends clamav clamav-freshclam rsync curl openssl >/dev/null
+# Không dùng clamd; để dòng này thì đêm nào freshclam cũng ghi một dòng ERROR giả.
+sed -i '/^NotifyClamd/d' /etc/clamav/freshclam.conf
 
 say "người dùng và thư mục"
 id community >/dev/null 2>&1 || useradd --system --user-group --home-dir "$STATE" --no-create-home --shell /usr/sbin/nologin community
