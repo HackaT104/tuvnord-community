@@ -46,7 +46,9 @@ step "Caddy với chứng chỉ nội bộ"
 ports() { ss -Hltnp 'sport = :80 or sport = :443'; }
 ports
 echo "127.0.0.1 $H" >>/etc/hosts
-printf '{\n\tlocal_certs\n}\n' >/etc/caddy/Caddyfile
+# Chỉ nghe 127.0.0.1: máy CI của GitHub có sẵn một proxy ở 127.0.0.2:443.
+caddy_base() { printf '{\n\tlocal_certs\n\tdefault_bind 127.0.0.1\n}\n' >/etc/caddy/Caddyfile; }
+caddy_base
 systemctl restart caddy
 
 step "Cài đặt"
@@ -56,7 +58,7 @@ READER="$(openssl rand -hex 16)"
 export LMS_DATABASE_URL="postgres://community_reader:$READER@127.0.0.1:5433/fake_lms"
 INSTALL=("$W/a/deploy/scripts/install.sh" --domain "$H" --lms-authorize-url http://127.0.0.1:8091/sso/authorize --with-caddy)
 sha256sum /etc/caddy/Caddyfile >"$W/caddyfile"
-python3 -Ic 'import socket, time; s = socket.create_server(("", 443)); time.sleep(600)' &
+python3 -Ic 'import socket, time; s = socket.create_server(("127.0.0.1", 443)); time.sleep(600)' &
 BUSY=$!
 sleep 1
 refuses "cổng 443 bị chiếm: cài đặt báo lỗi" "${INSTALL[@]}"

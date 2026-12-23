@@ -86,13 +86,15 @@ that "đủ RAM trở lại thì tệp được quét và mở khóa" until_scan
 
 step "Cô lập của các unit"
 # Chạy cùng một đoạn thử trong bản sao của unit (chỉ đổi lệnh chạy) và ở ngoài. Ở ngoài phải "được", nếu không thì phép thử vô nghĩa.
-GH="$(getent ahostsv4 github.com | awk 'NR==1 {print $1}')"
+# Bỏ địa chỉ 127.*: máy CI trỏ một số tên miền về proxy trong máy.
+NET="$(for h in pypi.org deb.debian.org github.com; do getent ahostsv4 "$h"; done | awk '$1 !~ /^127\./ {print $1; exit}')"
+echo "  địa chỉ internet dùng để thử: $NET"
 DOC="$(find /var/lib/community/uploads -type f | head -1)"
 cat >/opt/community/probe.sh <<EOF
 #!/bin/bash
 t() { local n="\$1"; shift; if timeout 5 "\$@" >/dev/null 2>&1; then echo -n "\$n=được "; else echo -n "\$n=chặn "; fi; }
-t internet bash -c 'exec 3<>/dev/tcp/$GH/443'
-t dns getent hosts github.com
+t internet bash -c 'exec 3<>/dev/tcp/$NET/443'
+t dns getent hosts pypi.org
 t database bash -c 'exec 3<>/dev/tcp/127.0.0.1/5433'
 t đọc-tệp head -c1 '$DOC'
 t ghi-tệp touch "$(dirname "$DOC")/thu-\$\$"
@@ -137,7 +139,7 @@ docker volume rm community-pgdata >/dev/null
 rm -rf /opt/community /etc/community /var/lib/community /var/lib/community-scan /var/lib/community-check /var/backups/community
 userdel community-scan
 userdel community
-printf '{\n\tlocal_certs\n}\n' >/etc/caddy/Caddyfile
+caddy_base
 systemctl reload caddy
 that "không còn gì của Community" test ! -e /opt/community -a ! -e /etc/community -a -z "$(docker volume ls -q -f name=community)"
 SECONDS=0
