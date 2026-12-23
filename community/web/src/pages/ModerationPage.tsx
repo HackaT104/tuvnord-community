@@ -32,7 +32,7 @@ function ItemCard({ it, onResolve }: { it: ReviewItemView; onResolve: (id: numbe
   const [reason, setReason] = useState("");
   const isFlag = it.kind === "flag";
   return (
-    <li className="min-w-0 break-words rounded-2xl border border-border bg-surface shadow-card p-5">
+    <li className="min-w-0 break-words rounded-2xl border border-border bg-surface p-5">
       <p className="text-sm text-muted">
         {isFlag ? `Bị báo cáo ${it.flag_count} lần` : "Chờ duyệt trước"} · {KIND[it.target_kind] ?? it.target_kind}
         {it.author_name ? ` · ${it.author_name}` : ""}{it.current_status ? ` · trạng thái: ${it.current_status}` : ""}
@@ -104,11 +104,11 @@ function Moderation({ id }: { id: string }) {
     });
   };
 
-  if (queue === "forbidden") return <section className="px-4 py-8 lg:px-10"><h1 className="font-serif text-2xl font-semibold">Kiểm duyệt</h1><p role="alert" className="mt-4 text-danger">Bạn không có quyền kiểm duyệt cộng đồng này.</p></section>;
+  if (queue === "forbidden") return <section className="px-4 py-8 lg:px-10"><h1 className="text-2xl font-bold">Kiểm duyệt</h1><p role="alert" className="mt-4 text-danger">Bạn không có quyền kiểm duyệt cộng đồng này.</p></section>;
   return (
     <Page labelledby="mod-title">
       <p><Link className="text-primary underline" to={`/c/${id}`}>← Cộng đồng</Link></p>
-      <h1 id="mod-title" className="mt-3 font-serif text-2xl font-semibold">Kiểm duyệt</h1>
+      <h1 id="mod-title" className="mt-3 text-2xl font-bold">Kiểm duyệt</h1>
       <div role="group" aria-label="Chế độ xem" className="mt-4 flex gap-2">
         <Button type="button" variant={tab === "queue" ? "primary" : "secondary"} aria-pressed={tab === "queue"} onClick={() => setTab("queue")}>Hàng đợi</Button>
         <Button type="button" variant={tab === "log" ? "primary" : "secondary"} aria-pressed={tab === "log"} onClick={() => setTab("log")}>Nhật ký</Button>

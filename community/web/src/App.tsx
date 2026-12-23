@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Shell } from "@/components/Shell";
 import { Split } from "@/components/Split";
+import { AvatarPage } from "@/pages/AvatarPage";
+import { GroupsPage, MessagesPage } from "@/pages/GroupsPage";
 import { HomePage } from "@/pages/HomePage";
 import { AskPage } from "@/pages/CommunityPage";
 import { NewTopicPage, TopicPage } from "@/pages/ForumPages";
@@ -15,7 +17,7 @@ import { fetchMe, type MeResult } from "@/lib/api";
 function NotFound() {
   return (
     <section className="max-w-[720px] px-4 py-12 lg:px-10">
-      <h1 className="font-serif text-3xl font-semibold">Không tìm thấy trang</h1>
+      <h1 className="text-3xl font-bold">Không tìm thấy trang</h1>
       <p className="mt-4"><Link className="text-primary underline" to="/">Về trang chủ</Link></p>
     </section>
   );
@@ -45,6 +47,9 @@ export default function App() {
           <Route path="/chat-topics/:id" element={<ChatTopicRedirect />} />
           <Route path="/c/:id/moderation" element={<ModerationPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/groups" element={<GroupsPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/me/avatar" element={<AvatarPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -1,45 +1,60 @@
 # DESIGN SYSTEM — TÜV NORD Learning Community
 
-Phiên bản: 0.4-draft · **Proposed.** ⚠ Chưa có brand guideline chính thức (giả định A5). Màu gốc `#001FD2` **lấy mẫu từ logo TÜV NORD** trong hai file độc lập của người dùng (logo PNG của bộ dựng SCORM và ảnh logo trong mẫu Word Annex RP); không phải giá trị do TÜV NORD công bố. Bố cục theo ảnh mẫu thứ ba (thanh bên kính mờ, danh sách và chi tiết) và thứ tư (ô soạn bài, thẻ bài viết) người dùng gửi, không dùng logo hay ảnh của mẫu.
+Phiên bản: 0.5-draft · **Proposed.** Theo UI kit và ảnh mẫu người dùng gửi (trang chủ, Messages, Avatar Studio). Kit tự ghi rõ các giá trị của nó là tham chiếu gần đúng, **không phải brand guideline chính thức**.
 
 ## 1. Nguyên tắc
 Chuyên nghiệp, sạch, học thuật, doanh nghiệp, đồng nhất với LMS, dễ truy cập (WCAG 2.2 AA là mục tiêu). Mật độ nội dung vừa phải: đọc dài (Q&A, forum) thoáng, chat gọn hơn.
 
 ## 2. Màu (token ngữ nghĩa)
-Tương phản **tính bằng script** (chữ ≥ 4.5:1, thành phần UI ≥ 3:1). Giá trị là mức thấp nhất trên `--bg`, `--surface`, `--soft`, `--tint`.
+Tương phản **tính bằng script** (chữ ≥ 4.5:1, thành phần UI ≥ 3:1). Ba dòng chữ đầu: mức thấp nhất trên cả sáu nền; các dòng còn lại: trên `--bg`, `--surface`, `--soft`.
 
 | Token | Sáng | Tối | Dùng cho | Thấp nhất (sáng / tối) |
 |---|---|---|---|---|
-| `--bg` / `--surface` / `--soft` / `--tint` | `#fafbfc` / `#ffffff` / `#f1f3f8` / `#e8ecff` | `#0e1220` / `#151a2b` / `#1f263b` / `#232d5c` | khung chi tiết / danh sách, thẻ / dòng đang chọn, ô nhập / thẻ chủ đề | — |
-| `--text` | `#161b2c` | `#e8ebf5` | chữ chính | 14.56 / 11.01 |
-| `--text-muted` | `#5b6479` | `#a5adc4` | chữ phụ | 5.04 / 5.85 |
-| `--primary` | `#001fd2` | `#a3b2ff` | hành động, link, focus | 8.40 / 6.48 |
-| `--danger` | `#b42318` | `#ff9b91` | lỗi | 5.60 / 6.46 |
-| `--success` | `#1c7433` | `#79d794` | thành công | 4.97 / 7.47 |
-| `--border-strong` | `#7f879d` | `#6f7a9a` | viền input | 3.23 / 3.52 (trên bg/surface/soft) |
-| `--mine` | `#001fd2` | `#3347e6` | bong bóng của mình | chữ trắng 9.87 / 6.59 |
+| `--bg` / `--surface` / `--soft` / `--tint` | `#f8f7f5` / `#ffffff` / `#f2f4f8` / `#dfe9ff` | `#0b1020` / `#131a2e` / `#1d2640` / `#22305f` | nền trang / thẻ / nền phụ / mục đang chọn, thẻ chủ đề | — |
+| `--mine` / `--theirs` | `#d8e6ff` / `#f1f2f5` | `#243a78` / `#1f2842` | bong bóng của mình / của người khác | — |
+| `--text` | `#071333` | `#e8ecf8` | chữ chính | 14.51 / 9.11 |
+| `--text-muted` | `#4b5972` | `#a8b2cb` | chữ phụ | 5.61 / 5.07 |
+| `--primary` | `#0038e5` | `#a3b8ff` | hành động, link, focus | 6.19 / 5.56 |
+| `--danger` | `#b0222d` | `#ff9b91` | lỗi | 6.13 / 7.37 |
+| `--success` | `#16734b` | `#79d794` | thành công | 5.32 / 8.52 |
+| `--border-strong` | `#7b869b` | `#73809f` | viền ô nhập (cần ≥ 3:1) | 3.33 / 3.79 |
 
-**Nền thanh bên `.aurora`:** các mảng xanh TÜV NORD nhòe vào nhau, vẽ bằng CSS (không dùng ảnh). Chữ trắng ≥ 4.5:1 ở mọi điểm ảnh, kể cả mục đang chọn; có test Playwright đo từng điểm ảnh. Số thông báo dùng nền `#C8F751`, chữ `#161B2C`.
+Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô nhập được làm đậm hơn để đạt AA trên mọi nền. Kit không có giao diện tối nên bảng tối là của dự án.
 
-`--border` chỉ để trang trí (thẻ đã tách bằng nền và bóng), không mang thông tin. Sáu tông nhận diện `tone-0..5` cho avatar: chữ trắng trên tông đậm ≥ 5.34. Màu gán theo id, chỉ trang trí; tên luôn có bằng chữ.
+**Hero:** mảng `#001A80` cắt chéo, chữ trắng (14.39:1); có test Playwright đo từng điểm ảnh phía sau chữ ở bốn cỡ màn hình. `--border` chỉ để trang trí. Sáu tông `tone-0..5` cho chữ tắt tên: gán theo id, chữ trắng ≥ 5.34; tên luôn có bằng chữ.
 
 ## 3. Chữ
-- Tiêu đề: **Source Serif 4**; phần còn lại: **Inter**. Cả hai là SIL OFL 1.1, có bộ ký tự tiếng Việt, đóng gói cùng ứng dụng (không gọi CDN); giấy phép nằm ở `web/public/licenses/`. Thay bằng font thương hiệu khi có tài liệu.
+- **Inter** cho toàn bộ giao diện, tiêu đề dùng nét đậm (700). SIL OFL 1.1, đủ ký tự tiếng Việt, đóng gói cùng ứng dụng (không gọi CDN); giấy phép ở `web/public/licenses/`. Thay bằng font thương hiệu khi có tài liệu.
 - **Tiếng Việt:** line-height thân bài tối thiểu 1.5 để dấu không bị chạm dòng; phải kiểm thử hiển thị đủ dấu (ví dụ "ệ", "ữ", "ặ") trên font cuối cùng.
 - Thang: `12 / 14 / 16 / 18 / 20 / 24 / 30 / 36` px; thân bài 16 px; heading dùng token `--text`.
 - Độ rộng dòng đọc 60–75 ký tự cho Q&A/forum.
 
 ## 4. Khoảng cách, hình khối, độ nổi
 - Thang spacing 4 px: `4 8 12 16 24 32 48 64`.
-- Bo góc: `11` (avatar), `12` (nút, select, mục menu), `16` (thẻ, bong bóng, ô nội dung), `28` (tấm nội dung đè lên thanh bên), `999` (ô nhập một dòng, thẻ chủ đề, số đếm).
-- Một mức bóng mảnh `--shadow` cho thẻ.
-- Thanh bên `280px` (lớp phủ < `lg`), chứa logo, chuông, tìm kiếm, menu, tài khoản; không có thanh trên ở desktop.
-- Hỏi & Đáp, Diễn đàn, Trò chuyện: danh sách `336px` (`384px` từ `xl`) + chi tiết, hai khung cuộn riêng; mobile hiện từng màn. Mở bài không làm mất vị trí cuộn và bộ lọc của danh sách.
-- Trang chủ: bảng tin + cột tổng quan `304px` từ `xl`.
-- Khối dùng chung ở `components/ui/kit.tsx`; ô soạn bài `Composer`, ô Markdown `Editor`, thanh thích/sao chép `PostActions`.
+- Bo góc: `8` (nút, ô nhập, mục menu), `12` (thẻ, khung), `14` (bong bóng chat), tròn (ảnh đại diện, số đếm). Thẻ dùng viền mảnh, không đổ bóng.
+- Thanh trên: logo, Tổng quan / Cộng đồng / Tin nhắn, tìm kiếm, chuông, tài khoản. Trong một cộng đồng có thêm thanh phụ (Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt). Dưới `lg` cả hai gộp vào menu trượt.
+- Hỏi & Đáp, Diễn đàn: hai khung cuộn riêng. Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
+- Khối dùng chung ở `components/ui/kit.tsx`; thẻ cộng đồng `GroupCard`, ô soạn bài `Composer`, ô Markdown `Editor`, thanh thích/sao chép `PostActions`.
+
+### Tài sản hình ảnh (`web/src/assets/`)
+- Nguồn: UI kit của người dùng. Ảnh hero, ảnh bìa và 24 ảnh đại diện là hình tạo bằng AI theo ghi chú của kit; cần người phụ trách thương hiệu xem trước khi dùng công khai (nhất là logo trên áo trong ảnh hero).
+- Logo là file gốc đã cắt lề và thu nhỏ, không vẽ lại: bản xanh cho nền sáng, bản trắng cho nền tối.
+- Ảnh bìa chọn theo từ khóa trong tên cộng đồng (`lib/covers.ts`), không khớp thì cố định theo id. Chỉ để trang trí.
+
+### Phần của mẫu chưa làm vì chưa có dữ liệu thật
+| Trong mẫu | Hiện tại | Cần gì |
+|---|---|---|
+| Level, XP | thay bằng số câu hỏi, thảo luận, trả lời | LMS cung cấp điểm và cấp độ |
+| Số thành viên, chồng ảnh thành viên | loại cộng đồng và vai trò | thêm trường vào API cộng đồng |
+| Upcoming events | không hiện | bảng và API sự kiện |
+| Our experts | "Thành viên tích cực" (số liệu thật 30 ngày) | API danh sách người có vai trò chuyên gia |
+| Lưu ảnh đại diện | chỉ trên trình duyệt đang dùng, có ghi rõ | cột ảnh đại diện và API cập nhật |
+| Đổi tóc, mắt, trang phục | không làm | bộ ảnh tách lớp; ảnh của kit là hình phẳng |
+| Tin nhắn riêng, tab All/Direct/Groups | không hiện | chưa thuộc phạm vi đã duyệt |
+| Explore, My Learning, Events trên thanh trên | không hiện | địa chỉ các trang tương ứng trên LMS |
 
 ## 5. Layout
-Khung: banner + sidebar ngữ cảnh + `main` (xem `WIREFRAMES.md`). Breakpoint `sm 640 · md 768 · lg 1024 · xl 1280` (đề xuất; Zulip dùng biến breakpoint tương tự — Source-verified ở mức CSS).
+Khung: thanh trên + thanh phụ theo cộng đồng + `main` (xem `WIREFRAMES.md`). Breakpoint `sm 640 · md 768 · lg 1024 · xl 1280` (đề xuất; Zulip dùng biến breakpoint tương tự — Source-verified ở mức CSS).
 
 ## 6. Thành phần và trạng thái bắt buộc
 
@@ -54,7 +69,7 @@ Khung: banner + sidebar ngữ cảnh + `main` (xem `WIREFRAMES.md`). Breakpoint 
 
 ## 7. Khả năng truy cập
 - Mọi trang có landmark `main`; input luôn có `label` (bài học từ Answer: thiếu `main`, textbox không tên — Observed).
-- Focus ring `2px --primary` offset `2px` (tương phản 8.00); không `outline: none` mà không thay thế.
+- Focus ring `2px --primary` offset `2px`; không `outline: none` mà không thay thế.
 - Mục tiêu chạm ≥ 44×44 px trên mobile; hỗ trợ `prefers-reduced-motion` và `prefers-color-scheme`.
 - Nội dung người dùng (Markdown) được render trong vùng có kiểu riêng, không phá heading outline của trang.
 - Không dùng màu làm tín hiệu duy nhất (✔ kèm chữ "Đã chấp nhận").
@@ -70,4 +85,4 @@ Khung: banner + sidebar ngữ cảnh + `main` (xem `WIREFRAMES.md`). Breakpoint 
 1. Brand guideline TÜV NORD và CSS LMS (màu, font, logo, khoảng trống an toàn).
 2. Đo tương phản cho các token còn lại; audit WCAG trên UI thực.
 3. Font thương hiệu chính thức (nếu có) và giấy phép web font của nó.
-4. Bản mockup độ trung thực cao (hiện chỉ có wireframe thấp).
+4. Ngôn ngữ: giao diện giữ tiếng Việt; mẫu của kit dùng tiếng Anh.

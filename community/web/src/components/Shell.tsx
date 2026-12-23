@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
+import logoBlue from "@/assets/brand/tuv-nord-electric-blue.webp";
+import logoWhite from "@/assets/brand/tuv-nord-white.webp";
 import { Icon } from "@/components/Icon";
-import { Initials } from "@/components/Initials";
+import { Cover, Initials } from "@/components/Initials";
 import { Button } from "@/components/ui/button";
 import { call, fetchCommunities, type CommunitiesResult, type MeResult } from "@/lib/api";
 import { ModLink } from "@/pages/ModerationPage";
@@ -16,49 +18,57 @@ export interface Opened { path: string; community: string; kind: "q" | "t" }
 const OpenedCtx = createContext<{ opened: Opened | null; report: (o: Opened) => void }>({ opened: null, report: () => undefined });
 export const useOpened = () => useContext(OpenedCtx);
 
-/** Tổng tin chat chưa đọc (đã trừ phần tắt tiếng); hỏi lại mỗi phút như chuông thông báo. */
-function ChatBadge() {
+/** Số chưa đọc, hỏi lại mỗi phút. */
+function useUnread(url: string, enabled = true): number {
   const [n, setN] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     const ctl = new AbortController();
-    const load = () => void call<{ unread_count: number }>("GET", "/api/chat/unread-count", undefined, { signal: ctl.signal }).then((r) => { if (!ctl.signal.aborted && r.ok) setN(r.data.unread_count); });
+    const load = () => void call<{ unread_count: number }>("GET", url, undefined, { signal: ctl.signal }).then((r) => { if (!ctl.signal.aborted && r.ok) setN(r.data.unread_count); });
     load();
     const t = setInterval(load, 60_000);
     return () => { ctl.abort(); clearInterval(t); };
-  }, []);
-  return n > 0 ? <p className="mx-3 mt-4 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm">Tin chat chưa đọc: {n > 99 ? "99+" : n}</p> : null;
+  }, [url, enabled]);
+  return enabled ? n : 0;
 }
+const Count = ({ n, className = "" }: { n: number; className?: string }) => <span className={`min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-on-primary ${className}`}>{n > 99 ? "99+" : n}</span>;
+const iconBtn = "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-soft";
 
 function Bell() {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const ctl = new AbortController();
-    const load = () => void call<{ unread_count: number }>("GET", "/api/notifications/unread-count", undefined, { signal: ctl.signal }).then((r) => { if (!ctl.signal.aborted && r.ok) setN(r.data.unread_count); });
-    load();
-    const t = setInterval(load, 60_000);
-    return () => { ctl.abort(); clearInterval(t); };
-  }, []);
+  const n = useUnread("/api/notifications/unread-count");
   return (
-    <Link to="/notifications" aria-label={n > 0 ? `Thông báo, ${n} chưa đọc` : "Thông báo"} title="Thông báo" className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/15">
+    <Link to="/notifications" aria-label={n > 0 ? `Thông báo, ${n} chưa đọc` : "Thông báo"} title="Thông báo" className={iconBtn}>
       <Icon name="bell" className="h-6 w-6" />
-      {n > 0 && <span className="absolute right-0 top-0 min-w-5 rounded-full px-1 text-center text-xs font-bold leading-5 bg-[#c8f751] text-[#161b2c]">{n > 99 ? "99+" : n}</span>}
+      {n > 0 && <Count n={n} className="absolute right-0 top-0" />}
     </Link>
   );
 }
 
-function GlobalSearch({ inputRef, onNavigate }: { onNavigate: () => void; inputRef: React.RefObject<HTMLInputElement | null> }) {
+function Logo() {
+  return (
+    <Link to="/" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+      <picture>
+        <source srcSet={logoWhite} media="(prefers-color-scheme: dark)" />
+        <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32" />
+      </picture>
+      <span className="border-l border-border-strong pl-2.5 max-[359px]:hidden text-base leading-7 sm:pl-3 sm:text-xl">Learning</span>
+    </Link>
+  );
+}
+
+function GlobalSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | null> }) {
   const nav = useNavigate();
   const m = useMatch("/c/:id/*");
   return (
-    <form role="search" aria-label="Tìm nhanh" className="relative mx-3" onSubmit={(e) => {
+    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-52 lg:block xl:w-72" onSubmit={(e) => {
       e.preventDefault();
       const q = new FormData(e.currentTarget).get("q");
-      if (typeof q === "string" && q.trim()) { void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`); onNavigate(); }
+      if (typeof q === "string" && q.trim()) void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`);
     }}>
       <label htmlFor="g-search" className="sr-only">Tìm kiếm (phím tắt: /)</label>
-      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-xl border border-white/30 bg-white/10 py-2 pl-11 pr-11 text-sm text-white placeholder:text-white" />
-      <Icon name="search" className="pointer-events-none absolute left-3.5 top-3 h-5 w-5" />
-      <kbd aria-hidden="true" className="pointer-events-none absolute right-3 top-2.5 rounded-md bg-white/10 px-2 font-sans text-xs leading-6 pointer-coarse:hidden">/</kbd>
+      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-xl border border-border-strong bg-surface py-2 pl-10 pr-10 text-sm placeholder:text-muted" />
+      <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-5 w-5" />
+      <kbd aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 rounded-md bg-soft px-2 font-sans text-xs leading-6 text-muted pointer-coarse:hidden">/</kbd>
     </form>
   );
 }
@@ -69,46 +79,123 @@ async function logout() {
   window.location.assign("/");
 }
 
-const menuCls = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] ${isActive ? "bg-white/15 font-medium" : "hover:bg-white/10"}`;
-const Label = ({ children }: { children: string }) => <p className="mx-3 mt-4 border-t border-white/20 pt-5 pb-2 text-xs font-semibold uppercase tracking-wider">{children}</p>;
+/** Ảnh và tên ở góc phải; bấm để mở menu (disclosure: Tab đi qua bình thường, Esc hoặc bấm ra ngoài để đóng). */
+function Account({ id, name }: { id: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
+    const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("focusin", out);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", out); document.removeEventListener("focusin", out); };
+  }, [open]);
+  const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-soft";
+  return (
+    <div ref={box} role="region" aria-label="Tài khoản" className="relative">
+      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? "account-menu" : undefined} onClick={() => setOpen((o) => !o)} className="flex min-h-11 items-center gap-2 rounded-xl px-1 hover:bg-soft">
+        <Initials id={id} name={name} /><span className="sr-only">Tài khoản của {name}</span><Icon name="down" className="h-4 w-4 max-sm:hidden" />
+      </button>
+      {open && (
+        <div id="account-menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg">
+          <p className="break-words px-3 pt-1 pb-2 text-sm font-bold">{name}</p>
+          <Link to="/me/avatar" onClick={() => setOpen(false)} className={row}><Icon name="pen" />Đổi ảnh đại diện</Link>
+          <button type="button" onClick={() => void logout()} className={row}><Icon name="logout" />Đăng xuất</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
-/** Điều hướng chung, rồi các cộng đồng của tôi; cộng đồng đang mở xổ ra các khu vực của nó. */
-function Sidebar({ communities, onNavigate }: { communities: CommunitiesResult | null; onNavigate: () => void }) {
+/** Đang ở cộng đồng nào, khu vực nào. Trang /q/:id và /t/:id chỉ biết sau khi bài tải xong. */
+function useWhere() {
   const { pathname } = useLocation();
   const { opened } = useOpened();
   const inUrl = useMatch("/c/:id/*")?.params.id;
   const here = opened?.path === pathname ? opened : null;
-  const cur = inUrl ?? here?.community;
-  const inChat = useMatch("/c/:id/chat/*") !== null; // trang chat đã có số theo từng kênh, luôn mới
+  return { cur: inUrl ?? here?.community, kind: here?.kind, inChat: useMatch("/c/:id/chat/*") !== null };
+}
+
+/** Các khu vực của một cộng đồng: thanh phụ ở desktop, mục con trong menu ở mobile. */
+function Areas({ id, className }: { id: string; className: (s: { isActive: boolean }) => string }) {
+  const { kind } = useWhere();
+  return (
+    <>
+      <NavLink to={`/c/${id}`} end className={(x) => className({ isActive: x.isActive || kind === "q" })}><Icon name="help" />Hỏi &amp; Đáp</NavLink>
+      <NavLink to={`/c/${id}/forum`} className={(x) => className({ isActive: x.isActive || kind === "t" })}><Icon name="forum" />Diễn đàn</NavLink>
+      <NavLink to={`/c/${id}/chat`} className={className}><Icon name="chat" />Trò chuyện</NavLink>
+      <ModLink communityId={id} className={className}><Icon name="shield" />Kiểm duyệt</ModLink>
+    </>
+  );
+}
+
+function MainNav({ unread }: { unread: number }) {
+  const { pathname } = useLocation();
+  const { inChat } = useWhere();
+  const msg = inChat || pathname === "/messages";
+  const items = [
+    ["/", "Tổng quan", pathname === "/"],
+    ["/groups", "Cộng đồng", !msg && /^\/(groups|c|q|t)(\/|$)/.test(pathname)],
+    ["/messages", "Tin nhắn", msg],
+  ] as const;
+  return (
+    <nav aria-label="Chính" className="hidden self-stretch lg:flex lg:gap-2 xl:gap-6">
+      {items.map(([to, text, on]) => (
+        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-3 text-base after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] ${on ? "font-bold text-primary after:bg-primary" : "font-medium hover:text-primary"}`}>
+          {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Thanh phụ (desktop) khi đang ở trong một cộng đồng. */
+function CommunityBar({ communities }: { communities: CommunitiesResult | null }) {
+  const { cur } = useWhere();
+  const c = communities?.state === "ok" ? communities.items.find((x) => x.id === cur) : undefined;
+  if (!c) return null;
+  return (
+    <nav aria-label="Khu vực cộng đồng" className="hidden items-center gap-6 border-b border-border bg-surface px-8 py-2 lg:flex">
+      <div className="flex min-w-0 items-center gap-3"><Cover community={c} className="h-9 w-14 shrink-0 rounded-lg" /><span className="truncate font-bold">{c.name}</span></div>
+      <div className="flex shrink-0 gap-1">
+        <Areas id={c.id} className={({ isActive }) => `flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm ${isActive ? "bg-tint font-bold text-primary" : "font-medium hover:bg-soft"}`} />
+      </div>
+    </nav>
+  );
+}
+
+const menuCls = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] ${isActive ? "bg-tint font-bold text-primary" : "hover:bg-soft"}`;
+
+/** Menu mobile: điều hướng chung, rồi các cộng đồng của tôi; cộng đồng đang mở xổ ra các khu vực của nó. */
+function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesResult | null; unread: number; onNavigate: () => void }) {
+  const { cur } = useWhere();
   const items = communities?.state === "ok" ? communities.items : [];
   return (
-    <nav aria-label="Cộng đồng" className="px-3 pt-3 pb-4" onClick={onNavigate}>
+    <nav aria-label="Cộng đồng" className="px-3 pb-4" onClick={onNavigate}>
       <div className="grid gap-1">
-        <NavLink to="/" end className={menuCls}><Icon name="home" />Trang chủ</NavLink>
+        <NavLink to="/" end className={menuCls}><Icon name="home" />Tổng quan</NavLink>
+        <NavLink to="/groups" className={menuCls}><Icon name="people" />Tất cả cộng đồng</NavLink>
+        <NavLink to="/messages" className={menuCls}><Icon name="chat" />Tin nhắn{unread > 0 && <><Count n={unread} className="ml-auto" /><span className="sr-only"> tin chưa đọc</span></>}</NavLink>
+        <NavLink to="/search" className={menuCls}><Icon name="search" />Tìm kiếm</NavLink>
       </div>
-      <Label>Cộng đồng của tôi</Label>
+      <p className="mx-3 mt-4 border-t border-border pt-4 pb-2 text-sm font-bold">Cộng đồng của tôi</p>
       {communities === null && <p className="px-3 text-sm">Đang tải…</p>}
       {communities?.state === "error" && <p className="px-3 text-sm">Không tải được danh sách cộng đồng.</p>}
       {communities?.state === "ok" && items.length === 0 && <p className="px-3 text-sm">Chưa tham gia cộng đồng nào.</p>}
       <ul className="grid gap-1">
         {items.map((c) => (
           <li key={c.id}>
-            <Link to={`/c/${c.id}`} aria-current={c.id === cur ? "true" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-1.5 text-[0.9375rem] hover:bg-white/10 ${c.id === cur ? "font-semibold" : ""}`}>
-              <Initials id={c.id} name={c.name} square className="!h-8 !w-8 !rounded-lg !text-xs" /><span className="min-w-0 break-words">{c.name}</span>
+            <Link to={`/c/${c.id}`} aria-current={c.id === cur ? "true" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-1.5 text-[0.9375rem] hover:bg-soft ${c.id === cur ? "font-bold" : ""}`}>
+              <Cover community={c} className="h-8 w-11 shrink-0 rounded-md" /><span className="min-w-0 break-words">{c.name}</span>
             </Link>
-            {c.id === cur && (
-              <div className="mt-1 mb-2 ml-7 grid gap-1 border-l border-white/25 pl-3">
-                <NavLink to={`/c/${c.id}`} end className={(x) => menuCls({ isActive: x.isActive || here?.kind === "q" })}><Icon name="help" />Hỏi &amp; Đáp</NavLink>
-                <NavLink to={`/c/${c.id}/forum`} className={(x) => menuCls({ isActive: x.isActive || here?.kind === "t" })}><Icon name="forum" />Diễn đàn</NavLink>
-                <NavLink to={`/c/${c.id}/chat`} className={menuCls}><Icon name="chat" />Trò chuyện</NavLink>
-                <ModLink communityId={c.id} className={menuCls}><Icon name="shield" />Kiểm duyệt</ModLink>
-              </div>
-            )}
+            {c.id === cur && <div className="mt-1 mb-2 ml-7 grid gap-1 border-l border-border pl-3"><Areas id={c.id} className={menuCls} /></div>}
           </li>
         ))}
       </ul>
-      {!inChat && <ChatBadge />}
     </nav>
   );
 }
@@ -124,7 +211,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const loc = useLocation();
   const first = useRef(true);
   const authed = me?.state === "authenticated";
-  const name = me?.state === "authenticated" ? me.me.display_name : "";
+  const unread = useUnread("/api/chat/unread-count", authed);
   // Trang chat chiếm trọn chiều cao màn hình, tự cuộn bên trong và tự quản lý focus (3 màn trên mobile).
   const chat = useMatch("/c/:id/chat/*") !== null;
 
@@ -169,36 +256,30 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-xl focus:bg-surface focus:p-3">
         Bỏ qua đến nội dung chính
       </a>
-      <div className={`aurora flex flex-col ${authed ? `lg:grid lg:h-dvh lg:min-h-[34rem] lg:grid-cols-[17.5rem_minmax(0,1fr)] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
-        <div className="flex min-h-0 flex-col">
-          <header className={`flex items-center gap-3 px-4 py-3 ${authed ? "lg:pt-6 lg:pr-3 lg:pl-6" : "lg:px-10 lg:py-6"}`}>
-            {authed && (
-              <button ref={menuRef} type="button" className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/15 lg:hidden" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpen((o) => !o)}>
-                <Icon name="menu" className="h-6 w-6" /><span className="sr-only">Cộng đồng</span>
-              </button>
-            )}
-            <Link to="/" className="min-w-0 flex-1 leading-tight"><span className="block font-serif text-[1.375rem] font-semibold">TÜV NORD</span><span className="block text-xs">Learning Community</span></Link>
-            {authed ? <Bell /> : me?.state === "anonymous" ? <Button asChild variant="secondary"><a href="/auth/login">Đăng nhập bằng tài khoản LMS</a></Button> : null}
-          </header>
+      <div className={`flex flex-col ${authed ? `lg:h-dvh lg:min-h-[34rem] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
+        <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:gap-6 lg:px-8">
           {authed && (
-            <>
-              {open && <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
-              <div id="sidebar" className={`${open ? "aurora lg:bg-none fixed inset-y-0 left-0 z-40 flex w-[18rem] max-w-[90vw] pt-4" : "hidden"} min-h-0 flex-col lg:static lg:flex lg:w-auto lg:flex-1 lg:pt-3`}>
-                <GlobalSearch inputRef={searchRef} onNavigate={() => setOpen(false)} />
-                <div className="relative min-h-0 flex-1 overflow-y-auto"><Sidebar communities={communities} onNavigate={() => setOpen(false)} /></div>
-                <div aria-label="Tài khoản" role="region" className="flex items-center gap-3 px-5 pt-3 pb-5">
-                  <Initials id={me.me.id} name={name} />
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
-                  <button type="button" onClick={() => void logout()} title="Đăng xuất" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/15"><Icon name="logout" /><span className="sr-only">Đăng xuất</span></button>
-                </div>
-              </div>
-            </>
+            <button ref={menuRef} type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls={open ? "sidebar" : undefined} onClick={() => setOpen((o) => !o)}>
+              <Icon name="menu" className="h-6 w-6" /><span className="sr-only">Cộng đồng</span>
+            </button>
           )}
-        </div>
-        <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${authed ? "overflow-hidden rounded-t-3xl bg-bg text-text lg:rounded-tr-none lg:rounded-l-[1.75rem]" : ""}`}>
-          <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 outline-none ${authed ? "min-h-0 lg:overflow-y-auto" : "px-4 lg:px-10"}`}>{children}</main>
-          <footer className={authed ? "sr-only" : "px-4 py-5 text-sm lg:px-10"}>TÜV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
-        </div>
+          <Logo />
+          {authed && <div className="flex flex-1 self-stretch lg:justify-center"><MainNav unread={unread} /></div>}
+          {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><Bell /><Account id={me.me.id} name={me.me.display_name} /></div>
+            : me?.state === "anonymous" ? <Button asChild className="ml-auto max-sm:px-3"><a href="/auth/login" aria-label="Đăng nhập bằng tài khoản LMS">Đăng nhập</a></Button> : null}
+        </header>
+        {authed && open && (
+          <>
+            <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
+            <div id="sidebar" className="fixed inset-y-0 left-0 z-40 w-[19rem] max-w-[90vw] overflow-y-auto bg-surface pt-2 lg:hidden">
+              <div className="flex justify-end px-3"><button type="button" className={iconBtn} onClick={() => { setOpen(false); menuRef.current?.focus(); }}><Icon name="close" /><span className="sr-only">Đóng menu</span></button></div>
+              <Drawer communities={communities} unread={unread} onNavigate={() => setOpen(false)} />
+            </div>
+          </>
+        )}
+        {authed && <CommunityBar communities={communities} />}
+        <main id="main" ref={mainRef} tabIndex={-1} className="relative min-h-0 flex-1 outline-none lg:overflow-y-auto">{children}</main>
+        <footer className={authed ? "sr-only" : "border-t border-border px-4 py-5 text-sm text-muted lg:px-8"}>TÜV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
       </div>
     </OpenedCtx.Provider></CommunitiesCtx.Provider></MeCtx.Provider>
   );

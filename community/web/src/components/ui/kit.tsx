@@ -3,14 +3,16 @@ import { Icon } from "@/components/Icon";
 import { Initials } from "@/components/Initials";
 
 /** Khối dùng chung của giao diện: thẻ, tiêu đề có chân, dòng tác giả, thẻ chủ đề, dải số liệu, nút chọn liền nhau. */
-export const cardCls = "rounded-2xl border border-border bg-surface shadow-card";
-export const h1Cls = "font-serif text-2xl font-semibold leading-snug tracking-tight break-words";
-export const h2Cls = "text-sm font-semibold";
+export const cardCls = "rounded-2xl border border-border bg-surface";
+export const h1Cls = "text-2xl font-bold leading-snug tracking-tight break-words";
+export const h2Cls = "text-lg font-bold tracking-tight";
+/** Liên kết "xem tất cả" ở góc phải tiêu đề khối. */
+export const moreCls = "inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline pointer-coarse:min-h-11";
 export const fieldCls = "rounded-xl border border-border-strong bg-surface";
 
 /** Trang thường (không chia khung). */
 export function Page({ children, labelledby }: { children: React.ReactNode; labelledby: string }) {
-  return <section aria-labelledby={labelledby} className="mx-auto max-w-[860px] px-4 py-7 lg:px-8 lg:py-9">{children}</section>;
+  return <section aria-labelledby={labelledby} className="mx-auto max-w-[960px] px-3 py-6 sm:px-4 lg:px-8">{children}</section>;
 }
 
 export function Byline({ id, name, children, right }: { id: string; name: string; children?: React.ReactNode; right?: React.ReactNode }) {
@@ -33,17 +35,17 @@ export const KindBadge = ({ kind }: { kind: string }) => <span className="shrink
 export function Stats({ items }: { items: [string, number][] }) {
   return (
     <dl className={`${cardCls} grid grid-cols-3 divide-x divide-border py-4 text-center`}>
-      {items.map(([label, n]) => <div key={label} className="flex flex-col-reverse px-2"><dt className="text-xs text-muted">{label}</dt><dd className="font-serif text-2xl font-semibold">{n.toLocaleString("vi-VN")}</dd></div>)}
+      {items.map(([label, n]) => <div key={label} className="flex flex-col-reverse px-2"><dt className="text-xs text-muted">{label}</dt><dd className="text-2xl font-bold">{n.toLocaleString("vi-VN")}</dd></div>)}
     </dl>
   );
 }
 
 export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-xl bg-soft p-1">
+    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-xl border border-border bg-surface p-1">
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => { if (v !== value) onChange(v); }}
-          className={`min-h-9 rounded-lg px-3 text-sm pointer-coarse:min-h-11 ${v === value ? "bg-surface font-semibold shadow-card" : "text-muted hover:text-text"}`}>{text}</button>
+          className={`min-h-9 rounded-lg px-3 text-sm pointer-coarse:min-h-11 ${v === value ? "bg-tint font-semibold text-primary" : "hover:bg-soft"}`}>{text}</button>
       ))}
     </div>
   );
@@ -53,7 +55,7 @@ export interface RowData { to: string; title: string; author_id: string; author_
 /** Một dòng trong danh sách bên trái; cả dòng bấm được. Mọi chuỗi là văn bản thuần (React escape). */
 export function Row({ r, active }: { r: RowData; active: boolean }) {
   return (
-    <li className={`relative flex gap-3 px-3.5 py-3 ${active ? "bg-soft" : "hover:bg-soft"}`}>
+    <li className={`relative flex gap-3 px-3.5 py-3 ${active ? "bg-tint" : "hover:bg-soft"}`}>
       <Initials id={r.author_id} name={r.author_name} />
       <div className="min-w-0 flex-1">
         <Link to={r.to} aria-current={active ? "page" : undefined} className={`line-clamp-2 break-words text-[0.9375rem] font-medium leading-snug after:absolute after:inset-0 ${active ? "text-primary" : ""}`}>{r.pinned && <span className="text-primary">Ghim · </span>}{r.title}</Link>

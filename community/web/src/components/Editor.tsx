@@ -30,7 +30,7 @@ export function Editor({ id, label, communityId, value: md, onChange: setMd, row
     <div {...files.drop}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
       <textarea ref={box} id={id} required={files.files.length === 0} rows={rows} value={value} placeholder={placeholder} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)}
-        className="field-sizing-content block max-h-[60vh] w-full rounded-2xl border border-border-strong bg-soft px-4 py-3" style={{ minHeight: `${rows * 1.5 + 1.5}rem` }} />
+        className="field-sizing-content block max-h-[60vh] w-full rounded-xl border border-border-strong bg-surface px-4 py-3" style={{ minHeight: `${rows * 1.5 + 1.5}rem` }} />
       <FileList ctl={files} />
       <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-2">
         <div role="group" aria-label="Định dạng Markdown" className="flex">

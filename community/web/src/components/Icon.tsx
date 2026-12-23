@@ -28,6 +28,11 @@ const PATHS = {
   quote: "M5 5v14M10 8h9M10 12h9M10 16h5",
   code: "M9 7l-5 5 5 5M15 7l5 5-5 5",
   pen: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  arrow: "M4 12h16M14 6l6 6-6 6",
+  down: "M6 9l6 6 6-6",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01",
+  shuffle: "M4 7h3c5 0 5 10 10 10h3M4 17h3c1.500 0 2.500-1 3.300-2.200M13.700 9.200C14.500 8 15.500 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3",
+  reset: "M5 12a7 7 0 1 0 2-5L4 10M4 5v5h5",
   people: "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500",
 } as const;
 export function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof PATHS; className?: string }) {

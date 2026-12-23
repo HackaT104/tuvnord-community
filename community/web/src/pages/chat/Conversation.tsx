@@ -16,8 +16,8 @@ import type { Chat } from "./useChat";
 const MAX = 8000;
 const NONE: ChatMessage[] = [];
 
-export function Conversation({ chat, conv, topic, channel, me, staff, readonly, base }: {
-  chat: Chat; conv: Conv | null; topic: ChatTopic | undefined; channel: ChannelView | undefined; me: string; staff: boolean; readonly: string | null; base: string;
+export function Conversation({ chat, conv, topic, channel, me, staff, readonly, base, info }: {
+  chat: Chat; conv: Conv | null; topic: ChatTopic | undefined; channel: ChannelView | undefined; me: string; staff: boolean; readonly: string | null; base: string; info: React.ReactNode;
 }) {
   const { markRead, setSeen, loadOlder, dispatch } = chat;
   const topicId = conv?.topicId ?? "";
@@ -88,10 +88,11 @@ export function Conversation({ chat, conv, topic, channel, me, staff, readonly, 
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-3 lg:px-6">
         <Link to={base} className={backCls}><Icon name="back" /><span className="sr-only">Về danh sách chủ đề</span></Link>
         <div className="min-w-0 flex-1 basis-40">
-          <h2 id="chat-conv-title" tabIndex={-1} className="break-words font-serif text-xl font-semibold leading-snug">{topic?.title ?? "Đang tải…"}</h2>
+          <h2 id="chat-conv-title" tabIndex={-1} className="break-words text-xl font-bold leading-snug">{topic?.title ?? "Đang tải…"}</h2>
           <p className="text-sm text-muted">{channel?.name}{topic?.resolved ? " · ✔ Đã xong" : ""}{topic?.muted ? " · Đang tắt tiếng" : ""}</p>
         </div>
         {topic && <TopicActions topic={topic} canResolve={!readonly && (topic.created_by === me || staff)} onChange={(t) => dispatch({ t: "topic", topic: t })} />}
+        {info}
       </header>
       <div className="relative min-h-0 flex-1">
         <div ref={box} onScroll={settle} role="region" aria-label="Tin nhắn" tabIndex={0} className="relative h-full overflow-y-auto overscroll-contain pb-4 focus-visible:-outline-offset-2">
@@ -104,7 +105,7 @@ export function Conversation({ chat, conv, topic, channel, me, staff, readonly, 
             <ol aria-label="Các tin nhắn">
               {list.map(({ m, day, unreadStart, compact, tail }) => (
                 <Fragment key={m.uid}>
-                  {day && <li className="flex items-center gap-3 px-4 pt-5 pb-1 text-xs font-semibold text-muted lg:px-6"><Rule />{day}<Rule /></li>}
+                  {day && <li className="flex items-center gap-3 px-4 pt-5 pb-1 text-xs font-semibold text-muted lg:px-6"><Rule /><span className="rounded-lg bg-soft px-3 py-1">{day}</span><Rule /></li>}
                   {unreadStart && <li ref={mark} className="flex items-center gap-3 px-4 pt-4 text-xs font-bold text-danger lg:px-6"><Rule />Tin chưa đọc<Rule /></li>}
                   <MessageRow m={m} compact={compact} tail={tail} mine={m.author_id === me} me={me} communityId={communityId} readonly={readonly !== null} onChanged={(x) => dispatch({ t: "message", message: x })}
                     onReact={(emoji, on) => dispatch({ t: "react", uid: m.uid, emoji, on })} />
@@ -128,13 +129,13 @@ export function Conversation({ chat, conv, topic, channel, me, staff, readonly, 
 }
 
 export const backCls = "-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary hover:bg-soft lg:hidden";
-const Rule = () => <span aria-hidden="true" className="h-px flex-1 bg-current opacity-40" />;
+const Rule = () => <span aria-hidden="true" className="h-px flex-1 bg-current opacity-25" />;
 
 function PendingRow({ o, offline, onRetry, onDiscard }: { o: Pending; offline: boolean; onRetry: () => void; onDiscard: () => void }) {
   const waiting = splitFiles(o.body);
   return (
     <li className="flex flex-col items-end px-4 pt-2 lg:px-6">
-      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-dashed border-primary bg-soft px-4 py-2 lg:max-w-[75%]">{decode(waiting.text).text}{waiting.files.length > 0 && <span className="block text-sm text-muted">{waiting.files.length} tệp đính kèm</span>}</p>
+      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[14px] rounded-tr-sm border border-dashed border-primary bg-soft px-4 py-2 lg:max-w-[75%]">{decode(waiting.text).text}{waiting.files.length > 0 && <span className="block text-sm text-muted">{waiting.files.length} tệp đính kèm</span>}</p>
       {o.error === null ? <p className="pt-1 text-xs text-muted">{offline ? "Chờ kết nối để gửi…" : "Đang gửi…"}</p> : (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <span>Chưa gửi: {o.error}</span>
@@ -194,10 +195,10 @@ function Composer({ topicId, communityId, me, disabled, onSend }: { topicId: str
     ref.current?.focus();
   };
   return (
-    <form className="px-4 pt-2 pb-3 lg:px-6 lg:pb-4" {...files.drop} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <form className="border-t border-border px-3 pt-3 pb-3 lg:px-5" {...files.drop} onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <FileList ctl={files} />
       <div className="flex items-end gap-2">
-        <FileButton ctl={files} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-soft hover:text-text" />
+        <FileButton ctl={files} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted hover:bg-soft hover:text-text" />
         <label htmlFor="chat-input" className="sr-only">Soạn tin nhắn</label>
         <MentionInput id="chat-input" inputRef={ref} communityId={communityId} me={me} rows={1} value={files.text} placeholder="Soạn tin nhắn…" aria-describedby="chat-hint" onChange={files.setText}
           onKeyDown={(e) => {
@@ -206,8 +207,8 @@ function Composer({ topicId, communityId, me, disabled, onSend }: { topicId: str
             e.preventDefault();
             submit();
           }}
-          className="field-sizing-content max-h-40 block min-h-11 w-full resize-none rounded-3xl border border-border-strong bg-surface px-5 py-2.5" />
-        <Button type="submit" disabled={disabled || files.busy || over > 0 || !d.value.trim()} className="h-12 w-12 shrink-0 rounded-full px-0"><Icon name="send" /><span className="sr-only">Gửi</span></Button>
+          className="field-sizing-content max-h-40 block min-h-11 w-full resize-none rounded-xl border border-border-strong bg-surface px-4 py-2.5" />
+        <Button type="submit" disabled={disabled || files.busy || over > 0 || !d.value.trim()} className="h-11 w-12 shrink-0 px-0"><Icon name="send" /><span className="sr-only">Gửi</span></Button>
       </div>
       <p id="chat-hint" className={`mt-1 text-xs ${over > 0 ? "text-danger" : "text-muted"}`}>
         {over > 0 ? `Dài quá ${over} ký tự (tối đa ${MAX}).` : <><span className="pointer-coarse:hidden">Enter để gửi, Shift+Enter để xuống dòng. </span>Gõ @ để nhắc tên. Hỗ trợ Markdown.{people > MAX_MENTIONS && ` Chỉ ${MAX_MENTIONS} người đầu tiên được báo.`}</>}

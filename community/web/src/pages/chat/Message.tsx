@@ -14,7 +14,7 @@ const EDIT_MS = 15 * 60_000;
 const tooOld = (at: Date) => Date.now() - at.getTime() > EDIT_MS;
 export const clock = (d: Date) => d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
-/** Tin của mình: bong bóng xanh bên phải. Người khác: bên trái, màu nền theo người, giờ gửi dưới tin cuối cụm. */
+/** Tin của mình: bong bóng xanh nhạt bên phải. Người khác: xám nhạt bên trái. Tên và giờ ở đầu cụm; cụm nhiều tin thì thêm giờ ở tin cuối. */
 export function MessageRow({ m, compact, tail, mine, me, communityId, readonly, onChanged, onReact }: {
   m: ChatMessage; compact: boolean; tail: boolean; mine: boolean; me: string; communityId: string; readonly: boolean;
   onChanged: (m: ChatMessage) => void; onReact: (emoji: string, on: boolean) => void;
@@ -47,18 +47,18 @@ export function MessageRow({ m, compact, tail, mine, me, communityId, readonly, 
 
   return (
     <li className={`group flex gap-3 px-4 lg:px-6 ${compact ? "pt-1" : "pt-4"} ${mine ? "flex-row-reverse" : ""}`}>
-      {!mine && <div className="w-10 shrink-0">{!compact && <Initials id={m.author_id} name={m.author_name} />}</div>}
+      <div className={`w-10 shrink-0 ${mine ? "max-sm:hidden" : ""}`}>{!compact && <Initials id={m.author_id} name={m.author_name} />}</div>
       <div className={`flex min-w-0 max-w-[85%] flex-col lg:max-w-[75%] ${mine ? "items-end" : "items-start"} ${mode === "edit" ? "w-full" : ""}`}>
-        <span className={mine || compact ? "sr-only" : "pb-1 text-sm font-semibold"}>{m.author_name}{mine && " (bạn)"}<span className="sr-only">, {clock(at)}</span></span>
+        <span className={compact ? "sr-only" : "pb-1 text-sm font-bold"}>{m.author_name}{mine && <span className="sr-only"> (bạn)</span>}<span className="sr-only">, </span><time dateTime={at.toISOString()} className="ml-2 font-normal text-muted">{clock(at)}</time></span>
         {mode === "edit" ? <EditForm communityId={communityId} me={me} initial={m.body_md ?? ""} onSave={save} onCancel={close} /> : m.body_html ? (
-          <Html className={`prose-content chat-content max-w-full rounded-2xl px-4 py-2 ${mine ? "bubble-mine rounded-br-md bg-mine text-white" : "rounded-tl-md border border-border bg-surface"}`} html={m.body_html} />
+          <Html className={`prose-content chat-content max-w-full rounded-[14px] px-4 py-2 ${mine ? "rounded-tr-sm bg-mine" : "rounded-tl-sm bg-theirs"}`} html={m.body_html} />
         ) : null}
         {tomb && <p className="rounded-2xl border border-dashed border-border-strong px-4 py-2 text-sm italic text-muted">{tomb}{m.body_html && !mine ? " (nội dung chỉ còn điều hành viên thấy)" : ""}</p>}
         {(m.edited && !tomb || m.status === "pending") && (
           <p className="pt-0.5 text-xs text-muted">{m.status === "pending" ? "Đang chờ duyệt, chỉ bạn và điều hành viên thấy" : "(đã sửa)"}</p>
         )}
         <ReactionBar m={m} readonly={readonly} onReact={(e, on) => void react(e, on)} />
-        {tail && <time aria-hidden="true" dateTime={at.toISOString()} className="pt-1 text-xs text-muted">{clock(at)}</time>}
+        {tail && compact && <time aria-hidden="true" dateTime={at.toISOString()} className="pt-1 text-xs text-muted">{clock(at)}</time>}
         {mode === "actions" && (
           <div id={actionsId} className={`my-1 flex flex-wrap items-center gap-2 ${mine ? "justify-end" : ""}`} onKeyDown={(e) => { if (e.key === "Escape" && (e.target as HTMLElement).tagName !== "TEXTAREA") close(); }}>
             {!readonly && m.status === "visible" && <ReactionPicker m={m} onReact={(e, on) => { close(); void react(e, on); }} />}

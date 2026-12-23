@@ -139,7 +139,7 @@ export function Composer({ communities, kind: first, draftKey, page }: { communi
       )}
       <label htmlFor="post-title" className="mt-4 mb-1.5 block text-sm font-medium">Tiêu đề <span className="font-normal text-muted">(6–{max} ký tự)</span></label>
       <input ref={titleBox} id="post-title" required minLength={6} maxLength={max} value={dt.value} onChange={(e) => dt.set(e.target.value)} aria-describedby="post-count" placeholder={q ? "Bạn đang vướng ở đâu?" : "Bạn muốn trao đổi về điều gì?"}
-        className="min-h-11 w-full rounded-full border border-border-strong bg-soft px-5 py-2" />
+        className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-4 py-2" />
       <p id="post-count" className="mt-1 px-1 text-xs text-muted">{dt.value.length}/{max}</p>
       {q && similar?.title === title && similar.items.length > 0 && (
         <aside aria-label="Câu hỏi tương tự" className="mt-2 rounded-2xl bg-tint p-4 text-sm">

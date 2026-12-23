@@ -50,6 +50,8 @@ async function mockAll(page: Page) {
 
 const PAGES: [string, string, string][] = [
   ["Trang chủ", "/", "Bảng tin số 1: phạm vi ISMS"],
+  ["Tất cả cộng đồng", "/groups", "Công ty ABC"],
+  ["Ảnh đại diện", "/me/avatar", "chỉ lưu trên trình duyệt này"],
   ["Hỏi & Đáp", "/c/c1", "Làm thế nào để đánh giá rủi ro tài sản thông tin số 1?"],
   ["Đặt câu hỏi", "/c/c1/ask", "Đăng câu hỏi"],
   ["Chi tiết câu hỏi", "/q/q1", "Dùng ma trận"],
@@ -198,15 +200,21 @@ test("hai khung: mở bài giữ nguyên danh sách, bộ lọc và vị trí cu
 
 test.describe("đo màu nền", () => {
 test.use({ bypassCSP: true }); // test tự chèn CSS để ẩn chữ trước khi chụp
-test("thanh bên: chữ trắng đạt tương phản AA ở mọi điểm của nền", async ({ page }) => {
-  for (const size of [{ width: 1280, height: 800 }, { width: 1440, height: 1100 }]) {
+test("hero: chữ trắng đạt tương phản AA ở mọi điểm phía sau chữ, kể cả mép cắt chéo", async ({ page }) => {
+  for (const size of [{ width: 320, height: 640 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
     await mockAll(page);
-    await page.goto("/c/c1");
-    await expect(page.locator("#sidebar")).toBeVisible();
-    // Bỏ hết chữ, giữ nền (kể cả mục đang chọn sáng hơn) rồi đo từng điểm ảnh.
-    await page.addStyleTag({ content: ".aurora *{color:transparent!important;stroke:transparent!important;border-color:transparent!important} .aurora .tone-solid,.aurora input::placeholder{background:transparent!important;color:transparent!important} .aurora a[href='/notifications'] span{background:transparent!important}" });
-    const png = (await page.screenshot({ clip: { x: 0, y: 0, width: 270, height: size.height } })).toString("base64");
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Khám phá cộng đồng" })).toBeVisible();
+    // Vùng thật sự có chữ (Range), không phải khung của thẻ; rồi ẩn chữ và đo từng điểm ảnh.
+    const clip = await page.evaluate(() => {
+      const r = document.createRange();
+      const boxes = [...document.querySelectorAll(".hero-panel h1, .hero-panel p")].map((e) => { r.selectNodeContents(e); return r.getBoundingClientRect(); });
+      const x = Math.min(...boxes.map((b) => b.left)), y = Math.min(...boxes.map((b) => b.top));
+      return { x, y, width: Math.max(...boxes.map((b) => b.right)) - x, height: Math.max(...boxes.map((b) => b.bottom)) - y };
+    });
+    await page.addStyleTag({ content: ".hero-panel *{color:transparent!important}" });
+    const png = (await page.screenshot({ clip })).toString("base64");
     const worst = await page.evaluate(async (b64) => {
       const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
       const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;

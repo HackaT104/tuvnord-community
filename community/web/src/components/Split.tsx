@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, Outlet, useLocation, useMatch, useSearchParams } from "react-router-dom";
 import { Composer } from "@/components/Composer";
-import { Highlights } from "@/components/Highlights";
-import { Initials } from "@/components/Initials";
+import { Highlights, useHighlights } from "@/components/Highlights";
+import { Icon } from "@/components/Icon";
+import { Cover } from "@/components/Initials";
 import { useCommunities, useOpened } from "@/components/Shell";
 import { Button } from "@/components/ui/button";
-import { h2Cls } from "@/components/ui/kit";
+import { cardCls, h2Cls, Stats } from "@/components/ui/kit";
 import { describe } from "@/lib/labels";
 import { QuestionList } from "@/pages/CommunityPage";
 import { TopicList } from "@/pages/ForumPages";
@@ -40,11 +41,11 @@ export function Split() {
 
   const List = kind === "q" ? QuestionList : TopicList;
   return (
-    <div className="lg:flex lg:h-full">
-      <div className={`${index ? "" : "max-lg:hidden"} relative border-border bg-surface px-4 py-6 lg:w-[21rem] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:px-5 xl:w-[24rem]`}>
+    <div className="grid gap-3 p-3 sm:p-4 lg:flex lg:h-full lg:gap-4 lg:px-8">
+      <div className={`${index ? "" : "max-lg:hidden"} ${cardCls} relative px-4 py-5 lg:w-[21rem] lg:shrink-0 lg:overflow-y-auto lg:px-5 xl:w-[24rem]`}>
         {next && <List key={`${kind}${next.id}${version}`} id={next.id} tag={tag} index={index} />}
       </div>
-      <div key={pathname} className="relative min-w-0 flex-1 px-4 py-6 lg:overflow-y-auto lg:px-8 lg:py-8"><div className="mx-auto max-w-[780px]">
+      <div key={pathname} className="relative min-w-0 flex-1 lg:overflow-y-auto"><div className="mx-auto max-w-[980px] lg:p-0.5">
         {index && inUrl ? <Overview key={inUrl} id={inUrl} forum={forum} /> : <Outlet />}
       </div></div>
     </div>
@@ -59,17 +60,20 @@ function useTag(own: boolean, fromUrl: string, src: Source | null, id: string | 
 function Overview({ id, forum }: { id: string; forum: boolean }) {
   const res = useCommunities();
   const c = res?.state === "ok" ? res.items.find((x) => x.id === id) : undefined;
+  const h = useHighlights(id);
   return (
-    <div className="grid gap-7 max-lg:border-t max-lg:border-border max-lg:pt-7">
+    <div className="grid gap-4">
       {c && (
-        <div className="flex flex-wrap items-center gap-4">
-          <Initials id={c.id} name={c.name} square className="!h-20 !w-20 !rounded-2xl !text-2xl" />
-          <div className="min-w-0 flex-1 basis-52"><h2 className="break-words font-serif text-xl font-semibold leading-snug">{c.name}</h2><p className="mt-0.5 text-sm text-muted">{describe(c)}</p></div>
-          <div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link to={`/c/${id}/chat`}>Vào phòng trò chuyện</Link></Button></div>
-        </div>
+        <section aria-labelledby="c-name" className={`${cardCls} overflow-hidden`}>
+          <Cover community={c} className="h-32 w-full lg:h-44" />
+          <div className="flex flex-wrap items-center gap-4 p-5">
+            <div className="min-w-0 flex-1 basis-52"><h2 id="c-name" className="break-words text-xl font-bold leading-snug">{c.name}</h2><p className="mt-0.5 text-sm text-muted">{describe(c)}</p></div>
+            <Button asChild variant="secondary"><Link to={`/c/${id}/chat`}><Icon name="chat" />Vào phòng trò chuyện</Link></Button>
+          </div>
+        </section>
       )}
       {c?.access === "full" && <div><h2 className={`${h2Cls} sr-only`}>Đăng bài</h2><Composer communities={[c]} kind={forum ? "t" : "q"} draftKey={id} /></div>}
-      <Highlights community={id} />
+      {h && <><Stats items={[["Câu hỏi", h.stats.questions], ["Thảo luận", h.stats.topics], ["Trả lời", h.stats.replies]]} /><Highlights h={h} /></>}
     </div>
   );
 }

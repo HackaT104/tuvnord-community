@@ -1,3 +1,6 @@
+import { useAvatar } from "@/lib/avatars";
+import { coverOf } from "@/lib/covers";
+
 /** Tông màu ổn định theo id: cùng một người/cộng đồng luôn cùng màu ở mọi nơi. Màu chỉ để trang trí, tên luôn hiện bằng chữ. */
 export function tone(id: string): string {
   let h = 0;
@@ -9,6 +12,13 @@ export function initials(name: string, person = true): string {
   const w = name.split(/\s+/).filter((x) => /^[\p{L}\p{N}]/u.test(x));
   return ((person ? w.slice(-2) : w.slice(0, 2)).map((x) => [...x][0]).join("") || "?").toUpperCase();
 }
+/** Người: hình tròn (ảnh đã chọn, không thì chữ tắt). Kênh, chủ đề: hình vuông bo góc. Luôn có tên bằng chữ bên cạnh nên ẩn với trình đọc màn hình. */
 export function Initials({ id, name, square = false, person = !square, className = "" }: { id: string; name: string; square?: boolean; person?: boolean; className?: string }) {
-  return <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center text-sm font-semibold tone-solid ${tone(id)} rounded-[0.7rem] ${className}`}>{initials(name, person)}</span>;
+  const avatar = useAvatar(person ? id : "");
+  const box = `h-10 w-10 shrink-0 ${person ? "rounded-full" : "rounded-lg"} ${className}`;
+  if (avatar) return <img src={avatar.url} alt="" className={`object-cover ${box}`} />;
+  return <span aria-hidden="true" className={`flex items-center justify-center text-sm font-semibold tone-solid ${tone(id)} ${box}`}>{initials(name, person)}</span>;
+}
+export function Cover({ community, className = "" }: { community: { id: string; name: string }; className?: string }) {
+  return <img src={coverOf(community)} alt="" className={`object-cover ${className}`} />;
 }

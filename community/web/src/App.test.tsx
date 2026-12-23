@@ -8,6 +8,7 @@ function mockFetch(status: number, body?: unknown, communities: unknown = []) {
     vi.fn(async (url: string) =>
       url === "/api/communities"
         ? new Response(JSON.stringify(communities), { status: 200 })
+        : url.startsWith("/api/feed") ? new Response("{}", { status: 500 })
         : new Response(body ? JSON.stringify(body) : null, { status }),
     ),
   );
@@ -44,6 +45,6 @@ describe("App", () => {
     render(<App />);
     expect(screen.getByRole("link", { name: /Bỏ qua đến nội dung chính/ })).toHaveAttribute("href", "#main");
     expect(screen.getByRole("main")).toBeInTheDocument();
-    await screen.findByRole("link", { name: /Đăng nhập/ });
+    await screen.findByRole("link", { name: "Đăng nhập" });
   });
 });

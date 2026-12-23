@@ -16,6 +16,7 @@ function mock(extra: (u: string, init?: RequestInit) => Response | undefined = (
     if (u === "/api/communities") return json(COMMS);
     if (u.startsWith("/api/notifications/unread-count")) return json({ unread_count: 0 });
     if (u.includes("/moderation-settings")) return json({ message: "x" }, 403);
+    if (u.startsWith("/api/feed/highlights")) return json({ hot: [], tags: [], contributors: [], stats: { questions: 0, topics: 0, replies: 0 } });
     if (u.endsWith("/tags")) return json([{ id: "t1", slug: "iso", name: "ISO 27001" }, { id: "t2", slug: "rui-ro", name: "Rủi ro" }]);
     if (u.includes("/questions")) return json({ items: [], next_cursor: null });
     return json({}, 404);
@@ -29,7 +30,7 @@ describe("khung ứng dụng", () => {
   it("có đủ landmark: banner, navigation, main, contentinfo", async () => {
     mock();
     render(<App />);
-    expect(await screen.findByRole("navigation", { name: "Cộng đồng" })).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Chính" })).toBeInTheDocument();
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
@@ -37,27 +38,69 @@ describe("khung ứng dụng", () => {
   it("phím '/' focus ô tìm kiếm, nhưng không cướp phím khi đang gõ trong ô nhập", async () => {
     mock();
     render(<App />);
-    await screen.findByRole("navigation", { name: "Cộng đồng" });
+    await screen.findByRole("navigation", { name: "Chính" });
     await userEvent.keyboard("/");
     expect(screen.getByLabelText(/Tìm kiếm/)).toHaveFocus();
     await userEvent.keyboard("a/b");
     expect(screen.getByLabelText(/Tìm kiếm/)).toHaveValue("a/b");
   });
-  it("sidebar chỉ mở mục con của community hiện tại; liên kết đang chọn có aria-current", async () => {
+  it("thanh phụ và menu mobile: khu vực của cộng đồng hiện tại, liên kết đang chọn có aria-current", async () => {
     window.history.pushState({}, "", "/c/c1/forum");
     mock();
     render(<App />);
-    const nav = await screen.findByRole("navigation", { name: "Cộng đồng" });
-    expect(await within(nav).findByRole("link", { name: "Diễn đàn" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getAllByRole("link", { name: "Diễn đàn" })).toHaveLength(1);
-    expect(within(nav).getByRole("link", { name: "Công ty ABC" })).toBeInTheDocument();
+    const bar = await screen.findByRole("navigation", { name: "Khu vực cộng đồng" });
+    expect(within(bar).getByRole("link", { name: "Diễn đàn" })).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("navigation", { name: "Chính" })).getByRole("link", { name: "Cộng đồng" })).toHaveAttribute("aria-current", "page");
+    await userEvent.click(screen.getByRole("button", { name: "Cộng đồng" }));
+    const nav = screen.getByRole("navigation", { name: "Cộng đồng" });
+    expect(within(nav).getAllByRole("link", { name: "Diễn đàn" })).toHaveLength(1); // chỉ cộng đồng đang mở mới xổ ra
+    await userEvent.click(within(nav).getByRole("link", { name: "Công ty ABC" }));
+    expect(window.location.pathname).toBe("/c/c2");
+    expect(screen.queryByRole("navigation", { name: "Cộng đồng" })).toBeNull();
+  });
+  it("Tin nhắn mở phòng của cộng đồng dùng gần nhất; không còn trong đó thì về cộng đồng đầu", async () => {
+    for (const [last, want] of [["c2", "/c/c2/chat"], ["đã-rời", "/c/c1/chat"]]) {
+      localStorage.setItem("chat:last", last);
+      window.history.pushState({}, "", "/messages");
+      mock();
+      const { unmount } = render(<App />);
+      await vi.waitFor(() => expect(window.location.pathname).toBe(want));
+      unmount();
+    }
+    localStorage.clear();
+  });
+  it("trang cộng đồng: lọc theo tên không cần gõ dấu", async () => {
+    window.history.pushState({}, "", "/groups");
+    mock((u) => (u === "/api/communities" ? json([...COMMS, { ...COMMS[0], id: "c3", name: "Đánh giá rủi ro" }, { ...COMMS[0], id: "c4", name: "ESG" }]) : undefined));
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText("Lọc theo tên"), "danh gia");
+    expect(within(screen.getByRole("list", { name: "Các cộng đồng" })).getAllByRole("link").map((x) => x.textContent)).toEqual(["Đánh giá rủi ro"]);
+  });
+  it("ảnh đại diện: chọn, lưu trên trình duyệt, dùng ngay ở thanh trên; bỏ chọn thì về chữ tắt", async () => {
+    window.history.pushState({}, "", "/me/avatar");
+    mock();
+    render(<App />);
+    expect(await screen.findAllByRole("radio")).toHaveLength(24);
+    expect(screen.getByText(/chỉ lưu trên trình duyệt này/)).toBeInTheDocument();
+    const account = screen.getByLabelText("Tài khoản");
+    expect(account.querySelector("img")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Ảnh số 7" }));
+    expect(localStorage.getItem("avatar:u1")).toBeNull(); // chưa bấm Lưu
+    await userEvent.click(screen.getByRole("button", { name: "Lưu ảnh đại diện" }));
+    expect(localStorage.getItem("avatar:u1")).toBe("07");
+    expect(account.querySelector("img")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Dùng chữ tắt" }));
+    await userEvent.click(screen.getByRole("button", { name: "Lưu ảnh đại diện" }));
+    expect(localStorage.getItem("avatar:u1")).toBeNull();
+    expect(account.querySelector("img")).toBeNull();
   });
   it("đăng xuất gọi POST /api/logout", async () => {
     const f = mock((u, init) => (u === "/api/logout" && init?.method === "POST" ? new Response(null, { status: 204 }) : undefined));
     const loc = window.location;
     Object.defineProperty(window, "location", { value: { ...loc, assign: vi.fn() }, writable: true });
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Tài khoản của/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
     expect(f).toHaveBeenCalledWith("/api/logout", expect.objectContaining({ method: "POST" }));
     Object.defineProperty(window, "location", { value: loc, writable: true });
   });
