@@ -17,7 +17,7 @@ Tài sản: danh tính học viên (liên kết LMS), nội dung và riêng tư 
 | Ghi sai community | FK phức hợp (đã kiểm chứng) |
 | WebSocket hijack | kiểm `Origin`, ticket ngắn hạn, quyền lọc lại khi replay, giới hạn kết nối/kích thước/tần suất |
 | Lạm dụng/spam/DoS | rate limit PG theo user và IP (qua `X-Forwarded-For` chỉ từ Caddy), body limit, timeout, hàng đợi có biên, pre-moderation cho tài khoản mới |
-| Upload độc hại (P4) | allow-list MIME bằng sniff nội dung, giới hạn kích thước/quota, lưu ngoài web root, phục vụ `Content-Disposition`/`nosniff`; **chưa quét virus** (cần quyết định) |
+| Upload độc hại (P4) | allow-list MIME bằng sniff nội dung, giới hạn kích thước/quota, lưu ngoài web root, phục vụ `Content-Disposition`/`nosniff`; PDF chỉ tải được sau khi quét virus (ADR-024) |
 | SQL injection | SQLx tham số hóa; cấm nối chuỗi SQL (lint trong review) |
 | Lộ bí mật | env file `0600` ngoài repo, systemd `EnvironmentFile`; không log token/cookie; secret scanning trong CI |
 | Chuỗi cung ứng | LICENSE_DEPENDENCY_REVIEW §5 |
@@ -28,7 +28,7 @@ Tài sản: danh tính học viên (liên kết LMS), nội dung và riêng tư 
 User riêng, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `ReadWritePaths` hẹp, cgroup limits; DB và API chỉ bind loopback; Docker log giới hạn; backup mã hóa và đã thử restore.
 
 ## 4. Chưa giải quyết / cần quyết định
-Quét virus upload; chính sách giữ log & PII; WAF/rate limit ở Caddy; pentest trước go-live; xác thực hai bên hợp đồng SSO phụ thuộc mã LMS (chưa xem).
+Chính sách giữ log & PII; WAF/rate limit ở Caddy; pentest trước go-live; xác thực hai bên hợp đồng SSO phụ thuộc mã LMS (chưa xem).
 
 ## 5. Rà soát Phase 3 (S9) — bằng chứng, không phải cam kết
 Phạm vi: mã Community trong repo, DB tạm, dữ liệu giả. **Không** phải pentest; **không** chạm LMS/VPS/DNS/Caddy; SSO chỉ với mock LMS.
@@ -67,4 +67,5 @@ Phạm vi và giới hạn như §5: tự rà mã và test trên dữ liệu gi�
 **Thử đầu vào hỏng** (`cargo run --release -p services --example fuzz`, biến dị ngẫu nhiên, không dẫn đường theo độ phủ): khoảng 680.000 tệp hỏng (JPEG thường/progressive/CMYK, PNG 8/16 bit/bảng màu/trong suốt, WebP, GIF, PDF) và 2,4 triệu chuỗi Markdown: 0 panic, 0 thẻ hay liên kết ngoài danh sách cho phép.
 **CSP** ở `ARCHITECTURE.md` §8 đã chạy với giao diện thật trên Chromium: toàn bộ e2e chạy dưới CSP này, 0 vi phạm (`csp.spec.ts`). Chưa kiểm trên Safari/Firefox, chưa qua Caddy.
 
-**Còn mở:** quét virus PDF (chặn go-live); tấn công từ nhiều IP phải chặn ở Caddy/tường lửa; tải tệp về chưa có giới hạn băng thông; độ trễ thu hồi quyền từ LMS (`PHASE4_PROGRESS.md` T8); pentest. LMS trả sai hàng loạt: đã có cơ chế tự dừng (ADR-023), cảnh báo mới ở mức log.
+**Quét virus PDF (ADR-024):** quét hỏng, hết giờ hoặc bị dừng thì tệp vẫn khóa; vượt giới hạn giải nén (25 MB một tệp con, 100 MB tổng) hoặc có mật khẩu thì bị chặn; PDF 30 ngày gần nhất được quét lại mỗi đêm. Không bắt được virus quá mới hay đường dẫn lừa đảo trong PDF.
+**Còn mở:** triển khai và đo trình quét trên staging; tấn công từ nhiều IP phải chặn ở Caddy/tường lửa; tải tệp về chưa có giới hạn băng thông; độ trễ thu hồi quyền từ LMS (`PHASE4_PROGRESS.md` T8); pentest. LMS trả sai hàng loạt: đã có cơ chế tự dừng (ADR-023), cảnh báo mới ở mức log.

@@ -170,7 +170,7 @@ impl Attached {
             } else {
                 format!("{} KB", (self.size_bytes / 1024).max(1))
             };
-            let label = format!("{} (PDF, {size}, chưa quét virus)", esc(&self.name));
+            let label = format!("{} (PDF, {size})", esc(&self.name));
             return if nested {
                 label
             } else {
@@ -408,7 +408,7 @@ mod tests {
             &[file("pdf", "a<b>&.pdf")],
         );
         assert!(!out.contains("phan-mem") && !out.contains("<b>"), "{out}");
-        assert!(out.contains("(PDF, 1,5 MB, chưa quét virus)"), "{out}");
+        assert!(out.contains("(PDF, 1,5 MB)"), "{out}");
     }
 
     #[test]

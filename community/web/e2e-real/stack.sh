@@ -4,6 +4,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PIDF=/tmp/e2e_api.pid
+SCANF=/tmp/e2e_scan.pid
+export SCAN_LOCK=/tmp/e2e_scan.lock # test giữ khóa này để tạm dừng việc quét
 UPDIR=/tmp/e2e_uploads # thư mục riêng của e2e, xóa khi start/stop
 export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-55432}"
 api_start() {
@@ -22,19 +24,33 @@ api_stop() {
   for i in $(seq 1 100); do kill -0 "$P" 2>/dev/null || break; sleep 0.1; done
   rm -f "$PIDF"
 }
+# Trình quét thật, bộ mẫu thử chỉ có EICAR (nạp tức thì).
+scan_stop() {
+  [ -f "$SCANF" ] || return 0
+  kill "$(cat "$SCANF")" 2>/dev/null || true
+  rm -f "$SCANF"
+}
+scan_start() {
+  SCAN_DATABASE_URL=postgres://community_scan@$PGHOST:$PGPORT/e2e_real UPLOAD_DIR="$UPDIR" SCAN_INTERVAL_SECS=1 \
+  CLAMAV_DB_DIR="$ROOT/crates/scan/tests/clamdb" RUST_LOG=info nohup "$ROOT/target/debug/community-scan" >/tmp/e2e_scan.log 2>&1 &
+  echo $! > "$SCANF"
+}
 case "${1:-}" in
 start)
   api_stop
+  scan_stop
   rm -rf "$UPDIR"
   psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_real WITH (FORCE)' -c 'CREATE DATABASE e2e_real OWNER community_owner'
   for f in "$ROOT"/migrations/*.sql; do psql -q -U community_owner -d e2e_real -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1; done
   psql -q -U community_owner -d e2e_real -f "$ROOT/deploy/db/grants.sql" >/dev/null
   for f in seed seed_chat; do psql -q -U postgres -d e2e_real -v ON_ERROR_STOP=1 -f "$ROOT/web/e2e-real/$f.sql" >/dev/null; done
   api_start
+  scan_start
   ;;
 restart-api) api_stop; api_start ;;
 stop)
   api_stop
+  scan_stop
   rm -rf "$UPDIR"
   psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_real WITH (FORCE)' || true
   ;;

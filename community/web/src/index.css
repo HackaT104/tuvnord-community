@@ -107,6 +107,11 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 /* Mention: thẻ a không có href (máy chủ bỏ liên kết "user:"). */
 .prose-content a:not([href]) { font-weight: 600; text-decoration: none; }
 .prose-content a { color: var(--primary); text-decoration: underline; }
+/* Trạng thái quét virus cạnh liên kết PDF. */
+.scan-note { font-size: 0.875em; font-style: italic; }
+/* Hai PDF liền nhau: mỗi tệp một dòng để rõ trạng thái thuộc tệp nào. */
+.scan-note:has(+ a[href^="/api/attachments/"])::after { content: "\A"; white-space: pre; }
+.prose-content a[aria-disabled] { text-decoration: none; cursor: not-allowed; }
 /* Chat gọn hơn Q&A (DESIGN_SYSTEM §1). */
 .chat-content { line-height: 1.5; }
 .chat-content > * + * { margin-top: 0.4em; }

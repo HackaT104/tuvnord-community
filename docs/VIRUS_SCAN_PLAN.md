@@ -64,3 +64,21 @@ PDF chưa quét không tải về được qua mọi đường (kể cả tác g
 | V2 | Tác giả có tải được PDF của mình khi chưa quét xong? | Không |
 | V3 | PDF có mật khẩu | Từ chối |
 | V4 | Ai nhận thông báo khi phát hiện virus | Tác giả và người điều hành cộng đồng đó |
+
+## 8. Kết quả triển khai (23/12/2026, chưa lên máy chủ nào)
+Chọn theo đề xuất ở §7. Đo bằng bản release và bộ mẫu ClamAV đầy đủ; API và trình quét ép chung 2 nhân, 100 yêu cầu/giây:
+
+| | p50 | p95 | p99 | tối đa |
+|---|---|---|---|---|
+| Không quét | 2,0 ms | 3,0 ms | 4,3 ms | 13,1 ms |
+| Đang quét | 2,2 ms | 3,2 ms | 5,2 ms | 8,4 ms |
+
+11 PDF mẫu quét trong 14,4 giây, RAM đỉnh 1.027 MB. EICAR, bom nén và PDF có mật khẩu bị chặn; 8 tệp còn lại sạch, gồm PDF ảnh A4 300 dpi 20 trang (đo riêng để chắc giới hạn giải nén không chặn nhầm).
+
+**Khác với đề xuất ban đầu**
+- Người điều hành chỉ nhận thông báo khi là virus, không nhận khi tệp chỉ có mật khẩu hoặc quá giới hạn. Tệp chưa đăng thì không gửi thông báo; ô soạn hiện lý do.
+- Tệp bị chặn không tải được ngay lập tức, nhưng được xóa khỏi đĩa ở lượt dọn kế tiếp (tối đa một giờ).
+
+**Triển khai (cần duyệt riêng):** tạo role `community_scan`; cài gói `clamav`; `systemctl mask clamav-freshclam`; chép các unit trong `deploy/systemd/`; thư mục tệp phải cho nhóm `community` đọc; mở `database.clamav.net`.
+
+**Chưa kiểm:** các unit systemd mới chỉ qua `systemd-analyze verify`, chưa chạy thật, nên các giới hạn cô lập và `MemoryMax` chưa được chứng minh; `freshclam` chưa chạy vì mạng ở đây chặn nguồn mẫu; thời gian và RAM trên VPS thật; log ERROR chưa tới được người trực.

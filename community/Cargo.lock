@@ -227,6 +227,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "community-scan"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "services",
+ "sqlx",
+ "store",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"

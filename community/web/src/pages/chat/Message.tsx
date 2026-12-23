@@ -7,6 +7,7 @@ import { FileButton, FileList, useFiles } from "@/components/Files";
 import { MentionInput } from "@/components/MentionInput";
 import { ReportButton } from "@/pages/ReportButton";
 import { ReactionBar, ReactionPicker } from "./Reactions";
+import { Html } from "@/components/Html";
 
 const TOMB: Record<string, string> = { deleted: "Tin nhắn đã được tác giả xóa", hidden: "Tin nhắn đã bị ẩn bởi điều hành viên", removed: "Tin nhắn đã bị gỡ bởi điều hành viên" };
 const EDIT_MS = 15 * 60_000;
@@ -50,8 +51,7 @@ export function MessageRow({ m, compact, tail, mine, me, communityId, readonly, 
       <div className={`flex min-w-0 max-w-[85%] flex-col lg:max-w-[75%] ${mine ? "items-end" : "items-start"} ${mode === "edit" ? "w-full" : ""}`}>
         <span className={mine || compact ? "sr-only" : "pb-1 text-sm font-semibold"}>{m.author_name}{mine && " (bạn)"}<span className="sr-only">, {clock(at)}</span></span>
         {mode === "edit" ? <EditForm communityId={communityId} me={me} initial={m.body_md ?? ""} onSave={save} onCancel={close} /> : m.body_html ? (
-          // HTML đã sanitize ở server (ammonia), như mọi nội dung Markdown khác.
-          <div className={`prose-content chat-content max-w-full rounded-2xl px-4 py-2 ${mine ? "bubble-mine rounded-br-md bg-mine text-white" : "rounded-tl-md border border-border bg-surface"}`} dangerouslySetInnerHTML={{ __html: m.body_html }} />
+          <Html className={`prose-content chat-content max-w-full rounded-2xl px-4 py-2 ${mine ? "bubble-mine rounded-br-md bg-mine text-white" : "rounded-tl-md border border-border bg-surface"}`} html={m.body_html} />
         ) : null}
         {tomb && <p className="rounded-2xl border border-dashed border-border-strong px-4 py-2 text-sm italic text-muted">{tomb}{m.body_html && !mine ? " (nội dung chỉ còn điều hành viên thấy)" : ""}</p>}
         {(m.edited && !tomb || m.status === "pending") && (

@@ -76,3 +76,9 @@
 **Quyết định:** gom cả lượt rồi mới khóa; không khóa ai khi vượt 10% của lượt hoặc 10% tài khoản trong 24 giờ (tối thiểu 5 người). Không có trạng thái "đã ngắt" phải mở lại bằng tay.
 **Đã cân nhắc:** chỉ xét theo lượt ⇒ LMS sai 9% vẫn khóa hết mọi người sau vài giờ, nên có thêm mức cộng dồn.
 **Đánh đổi:** thu hồi hàng loạt có thật bị hoãn cho tới khi người vận hành nâng ngưỡng.
+
+## ADR-024 — Quét virus PDF theo đợt bằng tiến trình riêng (D11)
+**Quyết định:** `community-scan` là binary, unit và role DB riêng; 15 giây xem hàng chờ một lần rồi gọi `clamscan` cho tối đa 50 tệp. PDF ở trạng thái `pending` ngay từ lúc tải lên; chỉ câu trả lời "OK" rõ ràng mới mở. Không ngoại lệ cho tác giả hay quản trị.
+**Khóa ở tầng DB:** role của API không có quyền UPDATE cột `scan`, và RLS không cho nó chèn một PDF đã ghi là sạch.
+**Đã cân nhắc:** `clamd` thường trực (nhanh hơn nhưng giữ 1–1,9 GB, VPS 3,8 GB không đủ); quét trong `community-api` (trần 512 MB sẽ dừng việc quét).
+**Đánh đổi:** người dùng chờ tới khoảng nửa phút mới tải được PDF; cần khoảng 1 GB RAM trống trong lúc quét. Tệp làm `clamscan` sập được quét riêng với thời gian chờ tăng dần, nên không chặn tệp khác.

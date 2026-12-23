@@ -250,7 +250,7 @@ Rust 164 pass/0 fail/2 ignored (thêm 21) · vitest 80/80 · e2e thật 29/29 (t
 - Từ T4: tên nút "Hữu ích" cho trình đọc màn hình không khớp chữ hiển thị (WCAG 2.5.3).
 
 ### Hạn chế
-- **PDF chưa quét virus (D11)**, giao diện có ghi rõ. Phải giải quyết trước go-live.
+- ~~PDF chưa quét virus (D11)~~: đã có trình quét, xem mục "Quét virus PDF" bên dưới.
 - Bỏ hồ sơ màu ICC: ảnh chụp dải màu rộng có thể nhạt đi chút ít. WebP/PNG động chỉ còn khung đầu. HEIC không nhận.
 - Chưa có ảnh thu nhỏ riêng: danh sách và thẻ xem trước tải ảnh đầy đủ.
 - Chưa có chỗ xem/quản lý dung lượng đã dùng. Chưa có giao diện sửa câu hỏi/câu trả lời/bài diễn đàn (API có), nên ngoài chat chưa bỏ tệp khỏi bài đã đăng được.
@@ -297,3 +297,8 @@ ADR-023, migration 0012, `services::community::sync_stale`.
 - Trong lúc dừng, người thật sự bị thu hồi quyền vẫn dùng được phiên đang mở. Đăng nhập mới vẫn hỏi LMS.
 - Không phát hiện LMS trả thiếu **ghi danh** hàng loạt: người dùng bị chuyển sang chỉ đọc, tự trở lại ở lượt sau khi LMS đúng.
 - Cảnh báo mới dừng ở log, chưa gửi tới ai.
+
+## Quét virus PDF (D11)
+ADR-024, migration 0013, crate `community-scan`, `VIRUS_SCAN_PLAN.md` §8.
+
+**Lỗi có từ trước, tìm thấy khi làm phần này:** ô soạn tin chat bị dựng lại một lần trong lúc trang tải (hai phần tử anh em trùng `key`), nên chữ hoặc ảnh vừa nhập có thể mất. Khi ép CPU bận, test dán ảnh hỏng 15/45 lần; sau khi sửa 0/45. e2e có thêm kiểm tra ô soạn không bị thay.

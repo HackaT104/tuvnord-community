@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { ACCEPT, discardFile, fileUrl, joinFiles, MAX_FILES, splitFiles, uploadFile, type FileRef } from "@/lib/files";
+import { scanText, useScan } from "@/lib/scan";
 
 /** Tách phần chữ và tệp của một ô soạn Markdown, kèm việc tải tệp lên. */
 export function useFiles(communityId: string, value: string, onChange: (md: string) => void) {
@@ -9,7 +10,9 @@ export function useFiles(communityId: string, value: string, onChange: (md: stri
   const [errs, setErrs] = useState<string[]>([]);
   // Người dùng vẫn gõ trong lúc tệp đang tải: ghép vào nội dung mới nhất, không phải nội dung lúc chọn tệp.
   const latest = useRef({ value, onChange });
-  useEffect(() => { latest.current = { value, onChange }; });
+  // Layout effect, không phải effect thường: effect thường chạy trễ sau commit, có thể ghi đè bằng nội dung cũ khi hai tệp tải
+  // xong sát nhau, và một tệp biến mất khỏi ô soạn.
+  useLayoutEffect(() => { latest.current = { value, onChange }; });
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const put = (md: string) => { latest.current.value = md; latest.current.onChange(md); };
@@ -56,6 +59,12 @@ export function FileButton({ ctl, className }: { ctl: Ctl; className: string }) 
   );
 }
 
+function ScanNote({ id }: { id: string }) {
+  const s = useScan(id);
+  const t = s === "pending" ? "Đang kiểm tra an toàn, bạn vẫn đăng được" : scanText(s);
+  return <span role="status" className={`block text-xs ${s === "pending" ? "text-muted" : "text-danger"}`}>{t}</span>;
+}
+
 export function FileList({ ctl }: { ctl: Ctl }) {
   const { files, waiting, errs } = ctl;
   return (
@@ -65,7 +74,7 @@ export function FileList({ ctl }: { ctl: Ctl }) {
           {files.map((f) => (
             <li key={f.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border bg-surface p-1 text-sm">
               {f.image ? <img src={fileUrl(f.id)} alt="" className="h-11 w-11 rounded-lg bg-soft object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-soft text-muted"><Icon name="file" /></span>}
-              <span className="min-w-0 max-w-48 truncate" title={f.name}>{f.name}</span>
+              <span className="min-w-0 max-w-48"><span className="block truncate" title={f.name}>{f.name}</span>{!f.image && <ScanNote id={f.id} />}</span>
               <button type="button" onClick={() => ctl.remove(f)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-soft hover:text-text pointer-coarse:h-11 pointer-coarse:w-11"><Icon name="close" className="h-4 w-4" /><span className="sr-only">Bỏ tệp {f.name}</span></button>
             </li>
           ))}

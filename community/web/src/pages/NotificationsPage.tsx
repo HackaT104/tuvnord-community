@@ -23,6 +23,8 @@ export function describe(n: NotificationView): string {
     case "moderated_restore": return `Nội dung của bạn trong "${n.title}" đã được khôi phục`;
     case "moderated_approve": return `Nội dung của bạn trong "${n.title}" đã được duyệt`;
     case "moderated_reject": return `Nội dung của bạn trong "${n.title}" không được duyệt`;
+    case "file_blocked": return `Tệp PDF của bạn trong "${n.title}" bị chặn khi kiểm tra an toàn. Người khác không tải được tệp này`;
+    case "file_infected": return `Phát hiện virus trong tệp đính kèm ở "${n.title}". Tệp đã bị chặn`;
     case "new_topic": return `Chủ đề mới: "${n.title}"`;
     default: return `Có hoạt động mới trong "${n.title}"${more}`;
   }

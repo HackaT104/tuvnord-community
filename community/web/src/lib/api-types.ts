@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attachments/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["attachment_scan_states"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attachments/{id}": {
         parameters: {
             query?: never;
@@ -1049,6 +1065,8 @@ export interface components {
             kind: string;
             mime: string;
             name: string;
+            /** @description `clean` = tải được. `pending` = đang chờ quét virus. `infected` | `encrypted` | `unscannable` = bị chặn. */
+            scan: string;
             /** Format: int32 */
             size_bytes: number;
             /** Format: int32 */
@@ -1434,7 +1452,10 @@ export interface components {
             object_kind: string;
             read: boolean;
             title: string;
-            /** @description answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic */
+            /**
+             * @description answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic | moderated_* |
+             *     file_blocked (tệp của mình bị chặn) | file_infected (cho người điều hành)
+             */
             type: string;
         };
         PopularTag: {
@@ -1621,6 +1642,12 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             user_name: string;
+        };
+        ScanState: {
+            /** Format: uuid */
+            id: string;
+            /** @description Như `AttachmentView.scan`. */
+            scan: string;
         };
         SearchItem: {
             /** Format: uuid */
@@ -2107,6 +2134,45 @@ export interface operations {
             };
         };
     };
+    attachment_scan_states: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Các id cách nhau bằng dấu phẩy, tối đa 50. */
+                ids: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bỏ qua id không thấy được */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanState"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     download_attachment: {
         parameters: {
             query?: never;
@@ -2143,6 +2209,15 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Đang chờ quét virus, hoặc đã bị chặn */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

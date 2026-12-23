@@ -1,0 +1,50 @@
+# Quét virus PDF (docs/VIRUS_SCAN_PLAN.md). CHƯA triển khai ở đâu; đo lại RAM/CPU trên staging trước.
+# Cần: gói clamav; user hệ thống `community-scan` thuộc nhóm đọc được UPLOAD_DIR.
+[Unit]
+Description=TUV NORD Learning Community - virus scanner
+After=network.target
+
+[Service]
+User=community-scan
+SupplementaryGroups=community
+Environment=RUST_LOG=info UPLOAD_DIR=/var/lib/community/uploads SCAN_LOCK=/var/lib/community-scan/lock
+# SCAN_DATABASE_URL (chứa mật khẩu), quyền 0600.
+EnvironmentFile=/etc/community/scan.env
+ExecStart=/opt/community/bin/community-scan
+Restart=always
+RestartSec=10
+StateDirectory=community-scan
+StateDirectoryMode=0755
+
+# clamscan cần khoảng 1 GB trong 8-12 giây. Vượt trần thì chỉ clamscan bị dừng; tệp vẫn khóa và được thử lại.
+MemoryMax=1300M
+MemorySwapMax=0
+OOMPolicy=continue
+Nice=19
+CPUQuota=100%
+IOSchedulingClass=idle
+TasksMax=32
+
+# Xử lý tệp không tin cậy: không ra mạng (chỉ PostgreSQL trên localhost), chỉ đọc thư mục tệp.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadOnlyPaths=/var/lib/community/uploads
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

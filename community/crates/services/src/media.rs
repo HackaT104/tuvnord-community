@@ -1,5 +1,5 @@
 //! Kiểm và làm sạch tệp tải lên. Loại tệp chỉ xác định bằng nội dung; ảnh luôn được giải mã rồi mã hóa lại nên EXIF/GPS,
-//! dữ liệu nối đuôi và mã lạ trong siêu dữ liệu đều mất. PDF giữ nguyên byte (không làm sạch được, chưa quét virus).
+//! dữ liệu nối đuôi và mã lạ trong siêu dữ liệu đều mất. PDF giữ nguyên byte (không làm sạch được) nên phải chờ quét virus.
 use std::{io::Cursor, num::NonZeroU64};
 
 use image::{

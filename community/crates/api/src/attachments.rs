@@ -77,9 +77,7 @@ impl Store {
         })
     }
     pub fn path(&self, id: Uuid) -> PathBuf {
-        let name = id.simple().to_string();
-        // Hai ký tự cuối là phần ngẫu nhiên của UUIDv7 (phần đầu là thời gian, sẽ dồn vào một thư mục).
-        self.dir.join(&name[30..]).join(name)
+        svc::path(&self.dir, id)
     }
     async fn write(&self, id: Uuid, data: &[u8]) -> std::io::Result<()> {
         let size = data.len() as u64;
@@ -109,15 +107,20 @@ impl Store {
         }
         r
     }
-    async fn remove(&self, id: Uuid) {
+    /// true = tệp không còn trên đĩa.
+    async fn remove(&self, id: Uuid) -> bool {
         let path = self.path(id);
         let size = tokio::fs::metadata(&path).await.map_or(0, |m| m.len());
         match tokio::fs::remove_file(&path).await {
             Ok(()) => {
                 self.used.fetch_sub(size, Ordering::SeqCst);
+                true
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => tracing::error!(error = %e, %id, "không xóa được tệp đính kèm"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+            Err(e) => {
+                tracing::error!(error = %e, %id, "không xóa được tệp đính kèm");
+                false
+            }
         }
     }
 }
@@ -236,7 +239,8 @@ pub async fn upload(
 
 #[utoipa::path(get, path = "/api/attachments/{id}", operation_id = "download_attachment", tag = "attachments", params(("id" = Uuid, Path)), security(("sessionCookie" = [])),
     responses((status = 200, description = "Nội dung tệp", content_type = "application/octet-stream"), (status = 304, description = "Bản trình duyệt đang giữ vẫn dùng được"),
-        (status = 401, body = crate::error::ApiError), (status = 404, body = crate::error::ApiError)))]
+        (status = 401, body = crate::error::ApiError), (status = 404, body = crate::error::ApiError),
+        (status = 409, body = crate::error::ApiError, description = "Đang chờ quét virus, hoặc đã bị chặn")))]
 pub async fn download(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -285,6 +289,33 @@ pub async fn download(
     Ok((h, body).into_response())
 }
 
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+pub struct ScanQuery {
+    /// Các id cách nhau bằng dấu phẩy, tối đa 50.
+    pub ids: String,
+}
+
+#[utoipa::path(get, path = "/api/attachments/scan", operation_id = "attachment_scan_states", tag = "attachments", params(ScanQuery), security(("sessionCookie" = [])),
+    responses((status = 200, body = Vec<svc::ScanState>, description = "Bỏ qua id không thấy được"), (status = 400, body = crate::error::ApiError), (status = 401, body = crate::error::ApiError)))]
+pub async fn scan_states(
+    State(s): State<AppState>,
+    Query(q): Query<ScanQuery>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<svc::ScanState>>, AppError> {
+    let p = authenticate(&s, &headers).await?;
+    let ids: Vec<Uuid> = q
+        .ids
+        .split(',')
+        .take(51)
+        .map(|x| x.parse())
+        .collect::<Result<_, _>>()
+        .map_err(|_| AppError::BadRequest("Mã tệp không hợp lệ"))?;
+    if ids.len() > 50 {
+        return Err(AppError::BadRequest("Tối đa 50 tệp mỗi lần"));
+    }
+    Ok(Json(svc::scan_states(&s.db, p.user_id, &ids).await?))
+}
+
 /// RFC 6266: tên ASCII dự phòng + tên đầy đủ mã hóa phần trăm.
 fn disposition(inline: bool, name: &str) -> String {
     let plain: String = name
@@ -327,6 +358,12 @@ pub async fn delete(
 /// Một lượt dọn: xóa hàng hết hạn rồi xóa tệp. Dừng giữa chừng ⇒ còn tệp mồ côi, `sweep_strays` dọn sau.
 pub async fn sweep(worker: &PgPool, store: &Store) -> Result<usize, sqlx::Error> {
     let mut n = 0;
+    for id in svc::blocked_on_disk(worker, 1000).await? {
+        if store.remove(id).await {
+            svc::mark_gone(worker, id).await?;
+            n += 1;
+        }
+    }
     loop {
         let ids = svc::sweep(worker, 200).await?;
         for id in &ids {

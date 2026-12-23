@@ -152,3 +152,7 @@ Một hàng mỗi tệp; nội dung tệp nằm trên đĩa. `target_kind`/`targ
 
 ## Bổ sung migration 0012
 `users.last_sync_attempt_at`: lần gần nhất hỏi LMS về người này, kể cả khi không áp dụng kết quả; dùng để xếp lượt. `last_sync_at` vẫn là lần áp dụng gần nhất, gồm cả lúc khóa tài khoản.
+
+## Bổ sung migration 0013
+`attachments` thêm `scan` (`pending`, `clean`, `infected`, `encrypted`, `unscannable`; mặc định `pending`), `scan_detail` (tên mẫu ClamAV, chỉ để điều tra), `scanned_at` (lần thử gần nhất), `scan_attempts`, `file_gone` (tệp bị chặn đã xóa khỏi đĩa, hàng giữ lại). Ảnh cũ thành `clean`, PDF cũ vào hàng chờ. Role mới `community_scan` chỉ đọc vài cột của `attachments`, ghi kết quả quét và thêm sự kiện vào `outbox`.
+**Lưu ý:** bảng có `FORCE ROW LEVEL SECURITY` thì lệnh sửa dữ liệu trong migration không trúng hàng nào và không báo lỗi; phải bỏ FORCE rồi bật lại trong cùng migration.

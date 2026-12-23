@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Page } from "@/components/ui/kit";
 import { call, type ModlogPageData, type ReviewItemView, type ReviewQueueData } from "@/lib/api";
 import { fileUrl } from "@/lib/files";
+import { scanText } from "@/lib/scan";
 
 const KIND: Record<string, string> = { question: "Câu hỏi", answer: "Câu trả lời", comment: "Bình luận", topic: "Chủ đề", post: "Bài diễn đàn", chat_message: "Tin nhắn chat" };
 const LOG: Record<string, string> = {
@@ -45,8 +46,8 @@ function ItemCard({ it, onResolve }: { it: ReviewItemView; onResolve: (id: numbe
         <ul aria-label="Tệp của nội dung này" className="mt-2 flex flex-wrap gap-2 text-sm">
           {it.attachments.map((f) => (
             <li key={f.id}><a href={fileUrl(f.id)} target="_blank" rel="noopener" className="text-primary underline">
-              {f.kind === "image" ? <img src={fileUrl(f.id)} alt={`Ảnh đính kèm ${f.name}`} loading="lazy" className="h-28 w-28 rounded-xl border border-border bg-soft object-contain" /> : `${f.name} (PDF, chưa quét virus)`}
-            </a></li>
+              {f.kind === "image" ? <img src={fileUrl(f.id)} alt={`Ảnh đính kèm ${f.name}`} loading="lazy" className="h-28 w-28 rounded-xl border border-border bg-soft object-contain" /> : `${f.name} (PDF)`}
+            </a>{f.scan !== "clean" && <span className="text-muted"> {scanText(f.scan)}</span>}</li>
           ))}
         </ul>
       )}

@@ -73,10 +73,27 @@ fn up(c: Uuid, name: &str, who: Option<&str>, data: Vec<u8>) -> Request<Body> {
     b.body(Body::from(data)).unwrap()
 }
 
-async fn put(b: &Box_, c: Uuid, p: &Person) -> Uuid {
+async fn put_pending(b: &Box_, c: Uuid, p: &Person) -> Uuid {
     let (st, _, t) = send(&b.app, up(c, "tai-lieu.pdf", Some(&p.cookie), pdf(500))).await;
     assert_eq!(st, StatusCode::CREATED, "{t}");
+    assert!(t.contains(r#""scan":"pending""#), "{t}");
     id_of(&t)
+}
+
+async fn set_scan(b: &Box_, id: Uuid, scan: &str) {
+    sqlx::query("UPDATE attachments SET scan = $2 WHERE id = $1")
+        .bind(id)
+        .bind(scan)
+        .execute(&b.e.seeder)
+        .await
+        .unwrap();
+}
+
+/// Đã qua trình quét (trình quét thật có test riêng ở crates/scan).
+async fn put(b: &Box_, c: Uuid, p: &Person) -> Uuid {
+    let id = put_pending(b, c, p).await;
+    set_scan(b, id, "clean").await;
+    id
 }
 
 async fn dl(b: &Box_, id: Uuid, p: &Person) -> StatusCode {
@@ -822,4 +839,143 @@ async fn stalled_uploads_of_one_person_do_not_block_others() {
     }
     tokio::time::sleep(Duration::from_millis(200)).await;
     put(&b, c, &slow).await;
+}
+
+/// D11: PDF chưa quét hoặc bị chặn không tải được bởi BẤT KỲ ai; người ngoài vẫn chỉ thấy 404.
+#[tokio::test]
+async fn unscanned_or_blocked_files_are_closed_to_everyone() {
+    let Some(b) = start(None, 1 << 30).await else {
+        return;
+    };
+    let c = community(&b.e.seeder, "a").await;
+    let m = person(&b.e, "M", &[(c, "member", "full")]).await;
+    let ad = person(&b.e, "AD", &[(c, "admin", "full")]).await;
+    let out = person(&b.e, "Out", &[]).await;
+    let id = put_pending(&b, c, &m).await;
+    assert_eq!(dl(&b, id, &m).await, StatusCode::CONFLICT, "chưa đăng");
+    let (st, _, t) = ask(&b.app, &m, c, "Bài có tệp chờ quét", &link(id), None).await;
+    assert_eq!(st, StatusCode::CREATED, "vẫn đăng được khi đang chờ: {t}");
+    for state in ["pending", "infected", "encrypted", "unscannable"] {
+        set_scan(&b, id, state).await;
+        for p in [&m, &ad] {
+            assert_eq!(dl(&b, id, p).await, StatusCode::CONFLICT, "{state}");
+        }
+        assert_eq!(dl(&b, id, &out).await, StatusCode::NOT_FOUND, "{state}");
+        // ETag đoán được không phải là đường vòng (304 cũng là câu trả lời "được phép").
+        let mut r = get(&format!("/api/attachments/{id}"), Some(&m.cookie));
+        r.headers_mut().insert(
+            header::IF_NONE_MATCH,
+            format!("\"{}\"", id.simple()).parse().unwrap(),
+        );
+        assert_eq!(send(&b.app, r).await.0, StatusCode::CONFLICT);
+    }
+    set_scan(&b, id, "clean").await;
+    assert_eq!(dl(&b, id, &ad).await, StatusCode::OK);
+
+    // Tệp đã bị chặn thì không đăng được nữa; bài đã có sẵn tệp bị chặn vẫn sửa được phần khác.
+    let bad = put_pending(&b, c, &m).await;
+    set_scan(&b, bad, "encrypted").await;
+    let (st, _, t) = ask(&b.app, &m, c, "Bài có tệp bị chặn", &link(bad), None).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(t.contains("bị chặn"), "{t}");
+}
+
+#[tokio::test]
+async fn scan_states_only_cover_visible_files() {
+    let Some(b) = start(None, 1 << 30).await else {
+        return;
+    };
+    let c = community(&b.e.seeder, "a").await;
+    let m = person(&b.e, "M", &[(c, "member", "full")]).await;
+    let n = person(&b.e, "N", &[(c, "member", "full")]).await;
+    let (loose, used) = (put_pending(&b, c, &m).await, put(&b, c, &m).await);
+    ask(&b.app, &m, c, "Bài có tệp", &link(used), None).await;
+    let states = async |who: Option<&str>, ids: String| {
+        let (st, _, t) = send(
+            &b.app,
+            get(&format!("/api/attachments/scan?ids={ids}"), who),
+        )
+        .await;
+        (st, t)
+    };
+    let both = format!("{loose},{used}");
+    assert_eq!(states(None, both.clone()).await.0, StatusCode::UNAUTHORIZED);
+    let (_, t) = states(Some(&m.cookie), both.clone()).await;
+    assert!(t.contains("pending") && t.contains("clean"), "{t}");
+    let (st, t) = states(Some(&n.cookie), both).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        !t.contains(&loose.to_string()) && t.contains(&used.to_string()),
+        "{t}"
+    );
+    for bad in [
+        "".to_string(),
+        "x".into(),
+        vec![used.to_string(); 51].join(","),
+    ] {
+        assert_eq!(
+            states(Some(&m.cookie), bad).await.0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+}
+
+/// Tệp bị chặn bị xóa khỏi đĩa, hàng còn lại để điều tra và không tính vào hạn mức.
+#[tokio::test]
+async fn blocked_files_leave_the_disk_and_the_quota() {
+    let Some(b) = start(Some(600), 1 << 30).await else {
+        return;
+    };
+    let c = community(&b.e.seeder, "a").await;
+    let m = person(&b.e, "M", &[(c, "member", "full")]).await;
+    let id = put_pending(&b, c, &m).await;
+    sweep(&b.e.worker, &b.store).await.unwrap();
+    assert_eq!(on_disk(&b.dir), 1, "đang chờ thì giữ");
+    set_scan(&b, id, "infected").await;
+    assert_eq!(sweep(&b.e.worker, &b.store).await.unwrap(), 1);
+    assert_eq!(on_disk(&b.dir), 0);
+    assert_eq!(
+        sweep(&b.e.worker, &b.store).await.unwrap(),
+        0,
+        "chỉ một lần"
+    );
+    let gone: bool = sqlx::query_scalar("SELECT file_gone FROM attachments WHERE id = $1")
+        .bind(id)
+        .fetch_one(&b.e.seeder)
+        .await
+        .unwrap();
+    assert!(gone);
+    put_pending(&b, c, &m).await; // 500 + 500 > 600 nếu tệp bị chặn còn tính
+}
+
+/// API có lỗi cũng không tự mở được một PDF: DB không cho nó ghi kết quả quét.
+#[tokio::test]
+async fn the_api_role_cannot_mark_a_pdf_clean() {
+    let Some(b) = start(None, 1 << 30).await else {
+        return;
+    };
+    let c = community(&b.e.seeder, "a").await;
+    let m = person(&b.e, "M", &[(c, "member", "full")]).await;
+    let id = put_pending(&b, c, &m).await;
+    let run = async |sql: String| {
+        let mut tx = b.e.db.begin_as(m.id).await.unwrap();
+        sqlx::query(&sql)
+            .execute(&mut *tx)
+            .await
+            .unwrap_err()
+            .to_string()
+    };
+    let e = run(format!(
+        "UPDATE attachments SET scan = 'clean' WHERE id = '{id}'"
+    ))
+    .await;
+    assert!(e.contains("permission denied"), "{e}");
+    let e = run(format!(
+        "INSERT INTO attachments(id,community_id,uploader_id,kind,mime,name,size_bytes,sha256,scan)
+         VALUES ('{}','{c}','{}','pdf','application/pdf','a',1,'x','clean')",
+        Uuid::now_v7(),
+        m.id
+    ))
+    .await;
+    assert!(e.contains("row-level security"), "{e}");
 }

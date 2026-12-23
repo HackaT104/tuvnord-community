@@ -5,3 +5,5 @@ CREATE ROLE community_worker LOGIN NOSUPERUSER BYPASSRLS;              -- tác v
 -- Chỉ dùng cho truy vấn tìm kiếm (SELECT-only, xem grants.sql). BYPASSRLS vì RLS khiến planner không dùng được index GIN của FTS
 -- (toán tử @@ không leakproof) — đo được: 215 ms → seq scan trên 200k câu hỏi. Lọc quyền do service thực hiện tường minh trong truy vấn.
 CREATE ROLE community_search LOGIN NOSUPERUSER BYPASSRLS;
+-- Trình quét virus: xử lý tệp không tin cậy nên chỉ được đọc/ghi kết quả quét và báo sự kiện (xem grants.sql).
+CREATE ROLE community_scan LOGIN NOSUPERUSER BYPASSRLS;

@@ -16,6 +16,7 @@ import {
 } from "@/lib/api";
 import { WatchControl } from "./WatchControl";
 import { ReportButton } from "./ReportButton";
+import { Html } from "@/components/Html";
 
 /** Khung danh sách bên trái của Diễn đàn. `index` ⇒ đây là trang chính nên tiêu đề là h1. */
 export function TopicList({ id, index }: { id: string; index: boolean }) {
@@ -159,8 +160,7 @@ function Topic({ id }: { id: string }) {
             #{p.post_number} · {relativeTime(p.created_at)}
             {p.reply_to_post_number ? <> · trả lời <a className="text-primary underline" href={`#post-${p.reply_to_post_number}`}>#{p.reply_to_post_number}</a></> : null}
           </Byline>
-          {/* HTML đã được server sanitize (allow-list). */}
-          <div className="prose-content mt-4" dangerouslySetInnerHTML={{ __html: p.body_html }} />
+          <Html className="prose-content mt-4" html={p.body_html} />
           <div className={`${barCls} mt-4`}>
             <Reaction target="posts" id={p.id} on={st?.liked_post_ids.includes(p.id) ?? false} n={p.like_count} text="Thích" label={`Thích bài ${p.post_number}`} onDone={(n, on) => {
               setPosts((all) => all.map((x) => (x.id === p.id ? { ...x, like_count: n } : x)));

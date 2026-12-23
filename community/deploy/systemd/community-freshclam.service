@@ -1,0 +1,20 @@
+# Cập nhật bộ mẫu virus. Thay cho clamav-freshclam.service của Ubuntu (phải `systemctl mask` dịch vụ đó): dịch vụ gốc không biết
+# khóa chung, nên có thể cùng nạp bộ mẫu với trình quét và cần gấp đôi RAM.
+[Unit]
+Description=TUV NORD Learning Community - ClamAV signature update
+Wants=network-online.target
+After=network-online.target community-scan.service
+
+[Service]
+Type=oneshot
+User=clamav
+ExecStart=/usr/bin/flock --wait 1800 /var/lib/community-scan/lock /usr/bin/freshclam --stdout --foreground
+TimeoutStartSec=3600
+MemoryMax=1300M
+MemorySwapMax=0
+Nice=19
+ProtectSystem=strict
+ReadWritePaths=/var/lib/clamav /var/log/clamav
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Editor } from "@/components/Editor";
+import { Html } from "@/components/Html";
 import { Initials } from "@/components/Initials";
 import { barCls, CopyLink, Reaction } from "@/components/PostActions";
 import { useMe, useOpened } from "@/components/Shell";
@@ -12,11 +13,6 @@ import { useDraft } from "@/lib/draft";
 import { relativeTime } from "@/lib/time";
 import { WatchControl } from "./WatchControl";
 import { ReportButton } from "./ReportButton";
-
-/** HTML đã được server sanitize (allow-list) trước khi lưu; đây là nơi duy nhất dùng dangerouslySetInnerHTML. */
-function Html({ html }: { html: string }) {
-  return <div className="prose-content mt-3" dangerouslySetInnerHTML={{ __html: html }} />;
-}
 
 function Comments({ base }: { base: string }) {
   const me = useMe();
@@ -126,7 +122,7 @@ function QuestionInner({ id }: { id: string }) {
       <div className={`${cardCls} px-5 pt-5`}>
         <Byline id={q.author_id} name={q.author_name}>{relativeTime(q.created_at)}{q.status === "closed" ? " · Đã đóng" : ""}{q.status === "pending" ? " · Đang chờ duyệt (chỉ bạn và điều hành viên thấy)" : ""}{q.status === "hidden" ? " · Đã bị ẩn" : ""}</Byline>
         <h1 className={`${h1Cls} mt-4`}>{q.title}</h1>
-        <Html html={q.body_html} />
+        <Html className="prose-content mt-3" html={q.body_html} />
         <Tags tags={q.tags} />
         <div className={`${barCls} mt-4`}>
           <Reaction target="questions" id={q.id} on={mv?.question === 1} n={q.score} text="Hữu ích" label="Hữu ích, câu hỏi này" onDone={(score, on) => { setQ({ ...q, score }); setMv((p) => (p ? { ...p, question: on ? 1 : 0 } : p)); }} />
@@ -144,7 +140,7 @@ function QuestionInner({ id }: { id: string }) {
             {relativeTime(a.created_at)}{a.status === "pending" ? " · Đang chờ duyệt" : ""}
             {q.accepted_answer_id === a.id && <strong className="ml-2 text-success">✓ Đáp án được chấp nhận</strong>}
           </Byline>
-          <Html html={a.body_html} />
+          <Html className="prose-content mt-3" html={a.body_html} />
           <div className={`${barCls} mt-4`}>
             <Reaction target="answers" id={a.id} on={mv?.answers[a.id] === 1} n={a.score} text="Hữu ích" label="Hữu ích, câu trả lời này"
               onDone={(score, on) => { setAnswers((p) => p.map((x) => (x.id === a.id ? { ...x, score } : x))); setMv((p) => (p ? { ...p, answers: { ...p.answers, [a.id]: on ? 1 : 0 } } : p)); }} />

@@ -84,6 +84,9 @@ async fn handle(pool: &PgPool, ev: &OutboxEvent) -> Result<(), sqlx::Error> {
     if ev.event_type == "chat.message.created" {
         return handle_chat_mention(pool, ev).await;
     }
+    if ev.event_type == "attachment.blocked" {
+        return handle_blocked_file(pool, ev).await;
+    }
     let known = [
         "question.created",
         "answer.created",
@@ -344,17 +347,7 @@ async fn handle_moderation(pool: &PgPool, ev: &OutboxEvent) -> Result<(), sqlx::
         Some("reject") => "moderated_reject",
         _ => return Ok(()),
     };
-    let ok = sqlx::query_scalar::<_, bool>(
-        "SELECT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id AND u.status = 'active'
-         WHERE m.community_id = $1 AND m.user_id = $2 AND (m.valid_to IS NULL OR m.valid_to > now())
-           AND NOT EXISTS (SELECT 1 FROM user_sanctions s WHERE s.user_id = m.user_id AND s.kind = 'suspend' AND s.revoked_at IS NULL
-                           AND (s.expires_at IS NULL OR s.expires_at > now()) AND (s.community_id IS NULL OR s.community_id = m.community_id)))",
-    )
-    .bind(community_id)
-    .bind(author)
-    .fetch_one(pool)
-    .await?;
-    if ok {
+    if is_member(pool, community_id, author).await? {
         let c = Cand {
             prio: 9,
             ntype,
@@ -372,6 +365,78 @@ async fn handle_moderation(pool: &PgPool, ev: &OutboxEvent) -> Result<(), sqlx::
             &c,
         )
         .await?;
+    }
+    Ok(())
+}
+
+/// Thành viên còn hạn, tài khoản hoạt động, không bị đình chỉ. Không xét tắt tiếng.
+async fn is_member(pool: &PgPool, community_id: Uuid, user: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+         WHERE m.community_id = $1 AND m.user_id = $2 AND (m.valid_to IS NULL OR m.valid_to > now())
+           AND NOT EXISTS (SELECT 1 FROM user_sanctions s WHERE s.user_id = m.user_id AND s.kind = 'suspend' AND s.revoked_at IS NULL
+                           AND (s.expires_at IS NULL OR s.expires_at > now()) AND (s.community_id IS NULL OR s.community_id = m.community_id)))",
+    )
+    .bind(community_id)
+    .bind(user)
+    .fetch_one(pool)
+    .await
+}
+
+/// Tệp bị trình quét chặn ⇒ báo tác giả; nếu là virus thì báo cả người điều hành cộng đồng. Tệp chưa đăng thì không báo:
+/// ô soạn đang hiện trạng thái, và bài chứa tệp đó không đăng được.
+async fn handle_blocked_file(pool: &PgPool, ev: &OutboxEvent) -> Result<(), sqlx::Error> {
+    let Some(id) = uid(&ev.payload, "attachment_id") else {
+        tracing::error!(id = ev.id, "attachment.blocked thiếu attachment_id");
+        return Ok(());
+    };
+    let row: Option<(Uuid, Uuid, String, String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT a.community_id, a.uploader_id, a.scan,
+                CASE a.target_kind WHEN 'post' THEN 'topic' WHEN 'chat_message' THEN 'chat_topic' ELSE 'question' END,
+                CASE a.target_kind
+                  WHEN 'question' THEN a.target_id
+                  WHEN 'answer' THEN (SELECT question_id FROM answers WHERE id = a.target_id)
+                  WHEN 'post' THEN (SELECT topic_id FROM posts WHERE id = a.target_id)
+                  WHEN 'chat_message' THEN (SELECT topic_id FROM chat_messages WHERE uid = a.target_id) END
+         FROM attachments a WHERE a.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((community_id, author, scan, object_kind, Some(object_id))) = row else {
+        return Ok(());
+    };
+    let mut to = vec![(author, "file_blocked")];
+    if scan == "infected" {
+        let staff: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT user_id FROM memberships WHERE community_id = $1 AND role IN ('moderator','admin') AND user_id <> $2",
+        )
+        .bind(community_id)
+        .bind(author)
+        .fetch_all(pool)
+        .await?;
+        to.extend(staff.into_iter().map(|u| (u, "file_infected")));
+    }
+    for (user, ntype) in to {
+        if is_member(pool, community_id, user).await? {
+            let c = Cand {
+                prio: 9,
+                ntype,
+                collapse: None,
+                chat_msg: None,
+            };
+            deliver(
+                pool,
+                ev.id,
+                user,
+                community_id,
+                None,
+                &object_kind,
+                object_id,
+                &c,
+            )
+            .await?;
+        }
     }
     Ok(())
 }
@@ -542,7 +607,8 @@ async fn deliver(
 #[derive(Debug, Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub struct NotificationView {
     pub id: i64,
-    /// answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic
+    /// answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic | moderated_* |
+    /// file_blocked (tệp của mình bị chặn) | file_infected (cho người điều hành)
     #[sqlx(rename = "type")]
     #[serde(rename = "type")]
     pub kind: String,
@@ -574,7 +640,7 @@ const N_FROM: &str = "FROM notifications n
 /// Quyền kiểm LẠI lúc đọc: còn là thành viên hợp lệ, không bị suspend, và đối tượng vẫn đang công khai.
 /// Topic chat: RLS chỉ cho thấy `ct` khi còn đọc được kênh.
 const N_WHERE: &str = "n.user_id = $1 AND n.community_id = ANY($2)
-    AND (starts_with(n.type, 'moderated_') OR (n.object_kind = 'question' AND q.status IN ('open','closed')) OR (n.object_kind = 'topic' AND t.status IN ('open','closed','archived'))
+    AND (starts_with(n.type, 'moderated_') OR starts_with(n.type, 'file_') OR (n.object_kind = 'question' AND q.status IN ('open','closed')) OR (n.object_kind = 'topic' AND t.status IN ('open','closed','archived'))
       OR (n.object_kind = 'chat_topic' AND ct.last_message_id > 0))";
 
 async fn eligible(

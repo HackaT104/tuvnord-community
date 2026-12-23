@@ -11,3 +11,10 @@ GRANT SELECT ON questions, answers, topics, posts, memberships, user_sanctions, 
 GRANT SELECT (id, display_name, status) ON users TO community_search;
 -- Kiểm quyền lúc phát sự kiện realtime (Phase 4 T2): chỉ role ứng dụng.
 GRANT EXECUTE ON FUNCTION chat_audience(uuid, bytea[], integer) TO community_app;
+-- Kết quả quét chỉ do trình quét ghi; API chỉ được gắn/gỡ tệp.
+REVOKE UPDATE ON attachments FROM community_app;
+GRANT UPDATE (target_kind, target_id, detached, purge_after) ON attachments TO community_app;
+-- Trình quét virus (D11): không đọc được tên tệp, người dùng, bài viết hay phiên.
+GRANT USAGE ON SCHEMA public TO community_scan;
+GRANT SELECT (id, kind, scan, scanned_at, scan_attempts, created_at, file_gone), UPDATE (scan, scan_detail, scanned_at, scan_attempts) ON attachments TO community_scan;
+GRANT INSERT (event_type, payload), SELECT (id) ON outbox TO community_scan;

@@ -120,9 +120,9 @@ export function Conversation({ chat, conv, topic, channel, me, staff, readonly, 
           </Button>
         )}
       </div>
-      <Announcer key={topicId} arrived={chat.arrived} topicId={topicId} />
+      <Announcer arrived={chat.arrived} topicId={topicId} />
       {readonly ? <p className="border-t border-border px-4 lg:px-6 py-3 text-sm text-muted">{readonly}</p>
-        : <Composer key={topicId} topicId={topicId} communityId={communityId} me={me} disabled={chat.status === "signed_out"} onSend={(b) => { stick.current = true; chat.send(topicId, b); }} />}
+        : <Composer topicId={topicId} communityId={communityId} me={me} disabled={chat.status === "signed_out"} onSend={(b) => { stick.current = true; chat.send(topicId, b); }} />}
     </>
   );
 }

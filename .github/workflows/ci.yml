@@ -47,13 +47,18 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tạo role DB (một lần cho cluster)
         run: psql "$TEST_ADMIN_URL" -v ON_ERROR_STOP=1 -f deploy/db/roles.sql
+      - name: Cài ClamAV (chạy thật với bộ mẫu thử trong repo; không tải bộ mẫu 100 MB)
+        run: |
+          sudo systemctl mask clamav-freshclam.service
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clamav
       - name: Test (bắt buộc có DB; fail nếu test bị bỏ qua)
         run: |
           set -o pipefail
           cargo test --workspace --locked -- --nocapture 2>&1 | tee test.log
           if grep -q "SKIPPED" test.log; then echo "::error::Có test bị bỏ qua vì thiếu biến môi trường"; exit 1; fi
       - name: Build release (CPU baseline, không target-cpu=native)
-        run: cargo build --release --locked -p community-api
+        run: cargo build --release --locked -p community-api -p community-scan
 
   supply-chain:
     name: cargo deny + audit
@@ -117,7 +122,12 @@ jobs:
           cache: npm
           cache-dependency-path: community/web/package-lock.json
       - run: psql -U postgres -v ON_ERROR_STOP=1 -f deploy/db/roles.sql
-      - run: cargo build --locked -p community-api
+      - name: Cài ClamAV (chạy thật với bộ mẫu thử trong repo; không tải bộ mẫu 100 MB)
+        run: |
+          sudo systemctl mask clamav-freshclam.service
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clamav
+      - run: cargo build --locked -p community-api -p community-scan
       - run: npm ci
         working-directory: community/web
       - run: npx playwright install --with-deps chromium

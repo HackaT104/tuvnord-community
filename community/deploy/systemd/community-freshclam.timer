@@ -1,0 +1,11 @@
+[Unit]
+Description=Update ClamAV signatures nightly
+
+[Timer]
+# 1 giờ sáng Việt Nam, trước giờ quét lại (2 giờ sáng).
+OnCalendar=*-*-* 18:00:00 UTC
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

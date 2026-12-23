@@ -263,6 +263,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ws/ticket", post(ws::ticket))
         .route("/ws", get(ws::upgrade))
         .route("/api/logout", post(session::logout))
+        .route("/api/attachments/scan", get(attachments::scan_states))
         .route(
             "/api/attachments/{id}",
             get(attachments::download).delete(attachments::delete),

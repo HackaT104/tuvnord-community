@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
@@ -61,7 +61,8 @@ test("câu hỏi có ảnh và PDF: người cùng lớp xem được, người 
   const mai = await as(browser, 2, new URL(lan.url()).pathname);
   await loaded(mai, "article .prose-content img");
   const src = (await mai.locator("article .prose-content img").getAttribute("src"))!;
-  await expect(mai.getByRole("link", { name: /Tài liệu\.pdf \(PDF, .*chưa quét virus/ })).toBeVisible();
+  await expect(mai.getByRole("link", { name: /Tài liệu\.pdf \(PDF, / })).toBeVisible();
+  await expect(mai.getByText("Đang kiểm tra an toàn")).toHaveCount(0, { timeout: 15_000 });
   const [dl] = await Promise.all([mai.waitForEvent("download"), mai.getByRole("link", { name: /Tài liệu\.pdf/ }).click()]);
   expect(dl.suggestedFilename()).toBe("Tài liệu.pdf");
   // Khung ảnh chiếm chỗ đúng tỉ lệ, không tràn.
@@ -77,6 +78,11 @@ test("chat: dán ảnh, bỏ bớt, gửi tin chỉ có ảnh; người kia nh�
   const mai = await as(browser, 2, TOPIC);
   const box = lan.getByLabel("Soạn tin nhắn");
   await expect(box).toBeEditable();
+  // Ô soạn không bị dựng lại trong lúc trang tải (sẽ mất chữ và tệp vừa nhập).
+  const first = await box.elementHandle();
+  await expect(lan.getByRole("heading", { name: "Đang tải…" })).toHaveCount(0);
+  await expect(lan.locator(".chat-content").first()).toBeVisible();
+  expect(await first!.evaluate((el) => el.isConnected)).toBe(true);
   const img = (await png(lan, 300, 200)).toString("base64");
   const paste = (name: string) => box.evaluate((el, [b64, name]) => {
     const dt = new DataTransfer();
@@ -101,7 +107,7 @@ test("chat: dán ảnh, bỏ bớt, gửi tin chỉ có ảnh; người kia nh�
   await row.getByRole("button", { name: "Sửa" }).click();
   await lan.getByLabel("Sửa tin nhắn").fill("Ảnh chụp bài tập");
   await lan.getByRole("button", { name: "Lưu" }).click();
-  await expect(mai.locator(".chat-content", { hasText: "Ảnh chụp bài tập" }).locator("img")).toHaveCount(1);
+  await expect(mai.locator(".chat-content", { hasText: "Ảnh chụp bài tập" }).last().locator("img")).toHaveCount(1);
 });
 
 test("ảnh nặng hơn 5 MB được thu nhỏ trên máy người dùng rồi tải lên; tệp lạ bị báo ngay", async ({ browser }) => {
@@ -114,4 +120,70 @@ test("ảnh nặng hơn 5 MB được thu nhỏ trên máy người dùng rồi 
   await expect(lan.getByRole("alert")).toContainText("a.exe: Chỉ nhận ảnh");
   expect(Number(sql("SELECT width * height FROM attachments WHERE name = 'anh-lon.jpg'"))).toBeLessThanOrEqual(6_000_000);
   await lan.getByRole("button", { name: "Bỏ tệp anh-lon.jpg" }).click();
+});
+
+/** Giữ khóa của trình quét (như freshclam lúc cập nhật) ⇒ tệp ở lại trạng thái chờ. Trả về hàm thả khóa. */
+async function pauseScan(): Promise<() => void> {
+  const p = spawn("flock", ["/tmp/e2e_scan.lock", "sh", "-c", "echo held; exec cat"], { stdio: ["pipe", "pipe", "inherit"] });
+  await new Promise((r) => p.stdout.once("data", r));
+  return () => p.stdin.end();
+}
+
+test("quét virus: đang chờ thì không ai tải được, quét xong tự mở mà không cần tải lại trang", async ({ browser }) => {
+  const resume = await pauseScan();
+  try {
+    const lan = await as(browser, 1, `/c/${A}/ask`);
+    await lan.getByLabel(/Tiêu đề/).fill("Tài liệu này còn hiệu lực không?");
+    await lan.getByLabel(/Nội dung/).fill("Nhờ mọi người xem giúp.");
+    await pick(lan, [{ ...PDF, name: "cho-quet.pdf" }]);
+    await expect(lan.getByRole("list", { name: "Tệp đính kèm" })).toContainText("Đang kiểm tra an toàn, bạn vẫn đăng được");
+    await lan.getByRole("button", { name: "Đăng câu hỏi" }).click();
+    await expect(lan).toHaveURL(/\/q\//);
+    const mai = await as(browser, 2, new URL(lan.url()).pathname);
+    for (const p of [lan, mai]) {
+      const link = p.getByRole("link", { name: /cho-quet\.pdf/ });
+      await expect(p.getByText("Đang kiểm tra an toàn, chưa tải được")).toBeVisible();
+      const url = p.url();
+      await link.click({ force: true }); // không mở trang lỗi JSON
+      expect(p.url()).toBe(url);
+      expect((await p.request.get((await link.getAttribute("href"))!)).status()).toBe(409);
+    }
+    expect((await new AxeBuilder({ page: mai }).analyze()).violations).toEqual([]);
+    resume();
+    await expect(mai.getByText("Đang kiểm tra an toàn")).toHaveCount(0, { timeout: 20_000 });
+    const [dl] = await Promise.all([mai.waitForEvent("download"), mai.getByRole("link", { name: /cho-quet\.pdf/ }).click()]);
+    expect(dl.suggestedFilename()).toBe("cho-quet.pdf");
+  } finally { resume(); }
+});
+
+test("quét virus: tệp có virus bị chặn; tác giả và người điều hành được báo; không đăng lại được", async ({ browser }) => {
+  // Chuỗi thử vô hại của ngành, ghép lúc chạy để kho mã không bị báo nhầm.
+  const bad = { ...PDF, name: "co-virus.pdf", buffer: Buffer.from("%PDF-1.4\n" + ["EICAR-STANDARD-", "ANTIVIRUS-TEST-", "FILE"].join("") + "\n%%EOF\n") };
+  const resume = await pauseScan();
+  let path: string;
+  try {
+    const lan = await as(browser, 1, `/c/${A}/ask`);
+    await lan.getByLabel(/Tiêu đề/).fill("Tệp này mở không được?");
+    await lan.getByLabel(/Nội dung/).fill("Nhờ mọi người xem giúp.");
+    await pick(lan, [bad]);
+    await lan.getByRole("button", { name: "Đăng câu hỏi" }).click();
+    await expect(lan).toHaveURL(/\/q\//);
+    path = new URL(lan.url()).pathname;
+    resume();
+    await expect(lan.getByText("Đã chặn: phát hiện virus")).toBeVisible({ timeout: 20_000 });
+    expect((await new AxeBuilder({ page: lan }).analyze()).violations).toEqual([]);
+    await expect.poll(() => sql("SELECT count(*) FILTER (WHERE type='file_blocked') || '/' || (count(*) FILTER (WHERE type='file_infected') > 0) FROM notifications WHERE type LIKE 'file\\_%'"), { timeout: 20_000 }).toBe("1/true");
+    await lan.goto("/notifications");
+    await expect(lan.getByText(/Tệp PDF của bạn trong "Tệp này mở không được\?" bị chặn/)).toBeVisible();
+    // Trong ô soạn: thẻ báo bị chặn, và máy chủ từ chối đăng.
+    await lan.goto(`/c/${A}/ask`);
+    await lan.getByLabel(/Tiêu đề/).fill("Thử đăng lại tệp bị chặn");
+    await lan.getByLabel(/Nội dung/).fill("Nội dung.");
+    await pick(lan, [bad]);
+    await expect(lan.getByRole("list", { name: "Tệp đính kèm" })).toContainText("Đã chặn: phát hiện virus", { timeout: 20_000 });
+    await lan.getByRole("button", { name: "Đăng câu hỏi" }).click();
+    await expect(lan.getByText(/Có tệp PDF bị chặn khi kiểm tra an toàn/)).toBeVisible();
+  } finally { resume(); }
+  const mai = await as(browser, 2, path);
+  await expect(mai.getByText("Đã chặn: phát hiện virus")).toBeVisible();
 });

@@ -527,6 +527,65 @@
         ]
       }
     },
+    "/api/attachments/scan": {
+      "get": {
+        "tags": [
+          "attachments"
+        ],
+        "operationId": "attachment_scan_states",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "path",
+            "description": "Các id cách nhau bằng dấu phẩy, tối đa 50.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bỏ qua id không thấy được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScanState"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/attachments/{id}": {
       "get": {
         "tags": [
@@ -566,6 +625,16 @@
           },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đang chờ quét virus, hoặc đã bị chặn",
             "content": {
               "application/json": {
                 "schema": {
@@ -6962,7 +7031,8 @@
           "kind",
           "name",
           "mime",
-          "size_bytes"
+          "size_bytes",
+          "scan"
         ],
         "properties": {
           "height": {
@@ -6985,6 +7055,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "scan": {
+            "type": "string",
+            "description": "`clean` = tải được. `pending` = đang chờ quét virus. `infected` | `encrypted` | `unscannable` = bị chặn."
           },
           "size_bytes": {
             "type": "integer",
@@ -8158,7 +8232,7 @@
           },
           "type": {
             "type": "string",
-            "description": "answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic"
+            "description": "answer | comment | accepted | mention | topic_reply | post_reply | watched | new_question | new_topic | moderated_* |\nfile_blocked (tệp của mình bị chặn) | file_infected (cho người điều hành)"
           }
         }
       },
@@ -8757,6 +8831,23 @@
           },
           "user_name": {
             "type": "string"
+          }
+        }
+      },
+      "ScanState": {
+        "type": "object",
+        "required": [
+          "id",
+          "scan"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scan": {
+            "type": "string",
+            "description": "Như `AttachmentView.scan`."
           }
         }
       },

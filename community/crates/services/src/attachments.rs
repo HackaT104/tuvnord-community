@@ -1,5 +1,7 @@
 //! Tệp đính kèm: tạo, gắn vào nội dung khi đăng/sửa, kiểm quyền tải, dọn tệp không còn dùng.
 //! Nội dung tham chiếu tệp trong Markdown (`attachment:<id>`). Nội dung tệp trên đĩa do crate api đọc/ghi.
+use std::path::{Path, PathBuf};
+
 use domain::policy::{Action, ContentStatus, Target, can, is_staff};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -30,8 +32,17 @@ pub struct AttachmentView {
     pub size_bytes: i32,
     pub width: Option<i32>,
     pub height: Option<i32>,
+    /// `clean` = tải được. `pending` = đang chờ quét virus. `infected` | `encrypted` | `unscannable` = bị chặn.
+    pub scan: String,
 }
-const COLS: &str = "id, kind, name, mime, size_bytes, width, height";
+const COLS: &str = "id, kind, name, mime, size_bytes, width, height, scan";
+
+/// Nơi lưu tệp `id`: `dir/<2 ký tự cuối>/<id>`. Hai ký tự cuối là phần ngẫu nhiên của UUIDv7 (phần đầu là thời gian, sẽ dồn
+/// vào một thư mục).
+pub fn path(dir: &Path, id: Uuid) -> PathBuf {
+    let name = id.simple().to_string();
+    dir.join(&name[30..]).join(name)
+}
 
 /// Kiểm trước khi nhận dữ liệu: phải là người được đăng bài trong cộng đồng.
 pub async fn authorize_upload(db: &Db, user: Uuid, community: Uuid) -> Result<(), ServiceError> {
@@ -76,7 +87,7 @@ pub async fn create(
         .await?;
     may_post(&mut tx, user, community).await?; // quyền có thể đã đổi trong lúc tải lên
     let used: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(sum(size_bytes), 0)::bigint FROM attachments WHERE uploader_id = $1",
+        "SELECT COALESCE(sum(size_bytes), 0)::bigint FROM attachments WHERE uploader_id = $1 AND NOT file_gone",
     )
     .bind(user)
     .fetch_one(&mut *tx)
@@ -87,8 +98,8 @@ pub async fn create(
         ));
     }
     let v = sqlx::query_as(&format!(
-        "INSERT INTO attachments(id, community_id, uploader_id, kind, mime, name, size_bytes, width, height, sha256)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING {COLS}"
+        "INSERT INTO attachments(id, community_id, uploader_id, kind, mime, name, size_bytes, width, height, sha256, scan)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING {COLS}"
     ))
     .bind(id)
     .bind(community)
@@ -100,6 +111,8 @@ pub async fn create(
     .bind(m.width)
     .bind(m.height)
     .bind(Sha256::digest(&m.data).as_slice())
+    // Ảnh vừa được mã hóa lại từ các điểm ảnh; PDF giữ nguyên byte nên phải quét.
+    .bind(if m.kind == "image" { "clean" } else { "pending" })
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -129,6 +142,7 @@ struct LinkRow {
     #[sqlx(flatten)]
     file: Attached,
     ok: bool,
+    blocked: bool,
 }
 
 /// Sinh HTML cho nội dung và gắn các tệp được tham chiếu vào nội dung đó, trong cùng transaction với việc ghi nội dung.
@@ -150,7 +164,8 @@ pub(crate) async fn render(
     }
     let rows: Vec<LinkRow> = sqlx::query_as(
         "SELECT id, kind, name, size_bytes, width, height,
-                COALESCE(target_kind = $3 AND target_id = $4, uploader_id = $5 AND purge_after > now()) AS ok
+                COALESCE(target_kind = $3 AND target_id = $4, uploader_id = $5 AND purge_after > now()) AS ok,
+                scan NOT IN ('pending','clean') AND target_id IS NULL AS blocked
          FROM attachments WHERE id = ANY($1) AND community_id = $2 ORDER BY id FOR UPDATE",
     )
     .bind(&ids)
@@ -163,6 +178,11 @@ pub(crate) async fn render(
     if rows.len() != ids.len() || rows.iter().any(|r| !r.ok) {
         return Err(ServiceError::Invalid(
             "Có tệp đính kèm không dùng được (đã hết hạn hoặc không phải của bạn). Hãy bỏ tệp đó rồi tải lại",
+        ));
+    }
+    if rows.iter().any(|r| r.blocked) {
+        return Err(ServiceError::Invalid(
+            "Có tệp PDF bị chặn khi kiểm tra an toàn. Hãy bỏ tệp đó rồi đăng lại",
         ));
     }
     sqlx::query("UPDATE attachments SET target_kind = $2, target_id = $3, detached = false, purge_after = NULL WHERE id = ANY($1)")
@@ -248,7 +268,38 @@ pub async fn authorize_download(
         _ if mine => {}
         _ => return Err(ServiceError::NotFound),
     }
-    Ok(r.view)
+    // Sau khi kiểm quyền, để người ngoài không dò được trạng thái. Không có ngoại lệ cho tác giả hay quản trị.
+    match r.view.scan.as_str() {
+        "clean" => Ok(r.view),
+        "pending" => Err(ServiceError::Conflict(
+            "Tệp đang được kiểm tra an toàn, vui lòng thử lại sau ít phút",
+        )),
+        _ => Err(ServiceError::Conflict(
+            "Tệp đã bị chặn khi kiểm tra an toàn",
+        )),
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct ScanState {
+    pub id: Uuid,
+    /// Như `AttachmentView.scan`.
+    pub scan: String,
+}
+
+/// Trạng thái quét của các tệp mà RLS cho `user` thấy (của mình, hoặc trong nội dung thuộc cộng đồng của mình).
+pub async fn scan_states(
+    db: &Db,
+    user: Uuid,
+    ids: &[Uuid],
+) -> Result<Vec<ScanState>, ServiceError> {
+    let mut tx = db.begin_as(user).await?;
+    let rows = sqlx::query_as("SELECT id, scan FROM attachments WHERE id = ANY($1)")
+        .bind(ids)
+        .fetch_all(&mut *tx)
+        .await?;
+    tx.rollback().await?;
+    Ok(rows)
 }
 
 /// Tệp của các nội dung trong hàng đợi duyệt (gồm tệp tác giả vừa bỏ ra). Khóa: (loại, id nội dung); chủ đề dùng bài đầu tiên.
@@ -265,7 +316,7 @@ pub(crate) async fn for_review(
     let rows: Vec<Row> = sqlx::query_as(&format!(
         "SELECT target_id AS item, {COLS} FROM attachments WHERE target_id = ANY($1)
          UNION ALL
-         SELECT p.topic_id, a.id, a.kind, a.name, a.mime, a.size_bytes, a.width, a.height
+         SELECT p.topic_id, a.id, a.kind, a.name, a.mime, a.size_bytes, a.width, a.height, a.scan
          FROM posts p JOIN attachments a ON a.target_kind = 'post' AND a.target_id = p.id
          WHERE p.topic_id = ANY($1) AND p.post_number = 1
          ORDER BY id"
@@ -308,6 +359,24 @@ pub async fn sweep(worker: &PgPool, limit: i64) -> Result<Vec<Uuid>, sqlx::Error
     .bind(limit)
     .fetch_all(worker)
     .await
+}
+
+/// Tệp bị chặn còn nằm trên đĩa.
+pub async fn blocked_on_disk(worker: &PgPool, limit: i64) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM attachments WHERE scan NOT IN ('pending','clean') AND NOT file_gone LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(worker)
+    .await
+}
+
+pub async fn mark_gone(worker: &PgPool, id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE attachments SET file_gone = true WHERE id = $1")
+        .bind(id)
+        .execute(worker)
+        .await?;
+    Ok(())
 }
 
 /// Trong các id cho trước, id nào không có hàng (tệp mồ côi trên đĩa do tiến trình dừng giữa chừng).
