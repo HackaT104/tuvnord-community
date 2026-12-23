@@ -8,7 +8,7 @@ W="$(mktemp -d)"
 H=community.test
 SITE="https://$H"
 CUR=/opt/community/current/deploy/scripts
-trap 'echo "HỎNG ở dòng $LINENO" >&2; journalctl -u community-api -u community-scan -u community-freshclam -u caddy -n 40 --no-pager -o cat; docker logs --tail 20 community-db' ERR
+trap 'echo "HỎNG ở dòng $LINENO" >&2; ss -ltnp; journalctl -u community-api -u community-scan -u community-freshclam -u caddy -n 40 --no-pager -o cat; docker logs --tail 20 community-db' ERR
 step() { printf '\n=== %s\n' "$*"; }
 ok() { echo "  đạt: $*"; }
 fail() { echo "  KHÔNG ĐẠT: $*" >&2; false; }
@@ -43,6 +43,8 @@ status() { curl -s -b "$W/jar" -o /dev/null -w '%{http_code}' "$SITE$1"; }
 psqlc() { docker exec -i community-db psql -X -q -At -v ON_ERROR_STOP=1 -U postgres "$@"; }
 
 step "Caddy với chứng chỉ nội bộ"
+ports() { ss -Hltnp 'sport = :80 or sport = :443'; }
+ports
 echo "127.0.0.1 $H" >>/etc/hosts
 printf '{\n\tlocal_certs\n}\n' >/etc/caddy/Caddyfile
 systemctl restart caddy
@@ -53,6 +55,16 @@ tar xzf "$DIR/community-$A.tar.gz" -C "$W/a" --strip-components=1
 READER="$(openssl rand -hex 16)"
 export LMS_DATABASE_URL="postgres://community_reader:$READER@127.0.0.1:5433/fake_lms"
 INSTALL=("$W/a/deploy/scripts/install.sh" --domain "$H" --lms-authorize-url http://127.0.0.1:8091/sso/authorize --with-caddy)
+sha256sum /etc/caddy/Caddyfile >"$W/caddyfile"
+python3 -Ic 'import socket, time; s = socket.create_server(("", 443)); time.sleep(600)' &
+BUSY=$!
+sleep 1
+refuses "cổng 443 bị chiếm: cài đặt báo lỗi" "${INSTALL[@]}"
+that "Caddyfile được trả lại nguyên vẹn" sha256sum --quiet -c "$W/caddyfile"
+eq "$(systemctl is-active caddy)" active "Caddy vẫn chạy với cấu hình cũ"
+kill "$BUSY"
+wait "$BUSY" 2>/dev/null || true
+ports
 "${INSTALL[@]}"
 sha256sum /etc/community/* >"$W/etc1"
 "${INSTALL[@]}" >/dev/null

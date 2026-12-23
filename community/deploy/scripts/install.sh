@@ -87,15 +87,14 @@ sed "s/__DOMAIN__/$DOMAIN/" "$HERE/caddy/community.caddy" >"$ETC/community.caddy
 chmod 644 "$ETC/community.caddy" # không có bí mật; Caddy chạy bằng user riêng
 if [ -n "$CADDY" ]; then
   F=/etc/caddy/Caddyfile
-  if ! grep -qxF "import $ETC/community.caddy" "$F"; then
-    cp -a "$F" "$F.before-community"
-    printf '\nimport %s/community.caddy\n' "$ETC" >>"$F"
+  # Caddy có thể đang phục vụ cả LMS: hỏng ở bước nào cũng phải trả Caddyfile về đúng như trước lần chạy này.
+  # Để sót dòng import lỗi thì Caddy vẫn chạy bằng cấu hình cũ, nhưng sập ở lần khởi động sau.
+  cp -a "$F" "$F.before-community"
+  grep -qxF "import $ETC/community.caddy" "$F" || printf '\nimport %s/community.caddy\n' "$ETC" >>"$F"
+  if ! { runuser -u caddy -- caddy validate --config "$F" --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; }; then
+    cp -a "$F.before-community" "$F"
+    die "Caddy không nhận cấu hình mới (xem journalctl -u caddy); đã trả lại Caddyfile cũ, các trang khác vẫn chạy"
   fi
-  if ! runuser -u caddy -- caddy validate --config "$F" --adapter caddyfile >/dev/null 2>&1; then
-    [ -e "$F.before-community" ] && cp -a "$F.before-community" "$F"
-    die "cấu hình Caddy không hợp lệ; đã trả lại Caddyfile cũ"
-  fi
-  systemctl reload caddy
 else
   say "chưa đụng tới Caddy. Khi được phép: thêm dòng 'import $ETC/community.caddy' vào Caddyfile, 'caddy validate', rồi 'systemctl reload caddy'"
 fi
