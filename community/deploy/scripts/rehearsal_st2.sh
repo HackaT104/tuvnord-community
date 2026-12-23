@@ -33,14 +33,26 @@ const wss = await Promise.all(tickets.map((ticket) => new Promise((ok, no) => {
   ws.addEventListener("message", (e) => { if (JSON.parse(e.data).type === "ready") ok(ws); });
   ws.onclose = (e) => no(new Error("đóng " + e.code)); ws.onerror = (e) => no(new Error("lỗi " + (e.message || e.error)));
 })));
-const got = new Promise((ok) => wss[1].addEventListener("message", (e) => { if (e.data.includes("Tin qua WebSocket")) ok(); }));
-const t = performance.now();
-wss[0].send(JSON.stringify({ type: "send", topic_id: topic, body_md: "Tin qua WebSocket", idempotency_key: "dien-tap-0001" }));
-await Promise.race([got, new Promise((_, no) => setTimeout(() => no(new Error("không nhận được tin")), 5000))]);
-console.log("  tin tới người kia sau", Math.round(performance.now() - t), "ms");
+const frames = [];
+wss[1].addEventListener("message", (e) => frames.push(e.data));
+const send = async (n) => {
+  const from = frames.length, t = performance.now();
+  wss[0].send(JSON.stringify({ type: "send", topic_id: topic, body_md: `Tin ${n} qua WebSocket`, idempotency_key: `dien-tap-000${n}` }));
+  while (performance.now() - t < 15000) {
+    const f = frames.slice(from).find((x) => x.includes(`Tin ${n} qua`) || x.includes("resync_required"));
+    if (f) return console.log(`  tin ${n}:`, f.includes("resync_required") ? "máy chủ báo tải lại" : "tới thẳng", "sau", Math.round(performance.now() - t), "ms") ?? f.includes("resync_required");
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error(`tin ${n}: không tới, cũng không có tín hiệu tải lại`);
+};
+await send(1);
+if (await send(2)) throw new Error("tin 2 phải tới thẳng");
 process.exit(0);
 EOF
-that "học viên gửi, giảng viên nhận ngay" env NODE_EXTRA_CA_CERTS="$W/ca.crt" "$NODE" "$W/chat.mjs" "$SITE" "$CH" "$TP" "$(ticket "$W/jar")" "$(ticket "$W/gv")"
+# Cắt đúng kết nối mà API dùng để nghe tin mới: tin gửi trong lúc nối lại không được mất âm thầm.
+that "cắt được kết nối nghe tin" test "$(psqlc -d community -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'community' AND query ILIKE 'LISTEN%'")" = 1
+that "học viên gửi, giảng viên nhận được hoặc được báo tải lại" env NODE_EXTRA_CA_CERTS="$W/ca.crt" "$NODE" "$W/chat.mjs" "$SITE" "$CH" "$TP" "$(ticket "$W/jar")" "$(ticket "$W/gv")"
+eq "$(curl -sf -b "$W/gv" "$SITE/api/chat-topics/$TP/messages?limit=100" | grep -o 'Tin [12] qua WebSocket' | sort -u | wc -l)" 2 "tải lại thì thấy đủ cả hai tin"
 
 step "Bộ mẫu virus thật (freshclam)"
 [ "$(systemctl show -p ActiveState --value community-freshclam)" = activating ] || systemctl start --no-block community-freshclam
