@@ -22,7 +22,7 @@ step "Chat qua HTTPS và WebSocket"
 C0="$(psqlc -d community -c "SELECT id FROM communities WHERE lms_ref = 'staging-khoa-0'")"
 login "$W/gv" giangvien
 as_gv() { local p="$1"; shift; curl -sf -b "$W/gv" -X POST -H "Origin: $SITE" -H 'Content-Type: application/json' "$SITE$p" "$@"; }
-CH="$(as_gv "/api/communities/$C0/channels" -d '{"slug":"dien-tap","name":"Diễn tập"}' | jq -r .id)"
+CH="$(curl -sf -b "$W/gv" "$SITE/api/communities/$C0/channels" | jq -r '.[0].id')" # kênh có sẵn; chỉ quản trị mới tạo được kênh
 TP="$(as_gv "/api/channels/$CH/chat-topics" -d '{"title":"Chủ đề thử","body_md":"Xin chào"}' | jq -r .topic_id)"
 ticket() { curl -sf -b "$1" -X POST -H "Origin: $SITE" "$SITE/api/ws/ticket" | jq -r .ticket; }
 cat >"$W/chat.mjs" <<'EOF'
