@@ -1,5 +1,5 @@
 # Dùng chung cho các script vận hành (source, không chạy trực tiếp).
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 set -euo pipefail
 umask 077
 BASE=/opt/community

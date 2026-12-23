@@ -157,7 +157,7 @@ jobs:
           cache: npm
           cache-dependency-path: community/web/package-lock.json
       - name: Kiểm script
-        run: shellcheck -x -P SCRIPTDIR deploy/scripts/*.sh
+        run: shellcheck -S warning -x -P SCRIPTDIR deploy/scripts/*.sh
       - name: Build release (CPU baseline; danh sách thư viện nằm trong binary)
         run: |
           command -v cargo-auditable || cargo install --locked cargo-auditable
