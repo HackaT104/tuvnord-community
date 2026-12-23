@@ -270,7 +270,7 @@ Rust 170 pass/0 fail/2 ignored · vitest 80/80 · e2e thật 30/30 · Playwright
 ### Tồn đọng Phase 4
 **Chặn go-live**
 1. Quét virus PDF (D11).
-2. CI trên GitHub chưa chạy lần nào (D5). PostgreSQL 17 đã thử cục bộ (17.12, bản nhị phân của zonky, cụm mới tạo theo `deploy/db/roles.sql`): Rust 176 pass/0 fail/2 ignored, e2e thật 30/30. Số đo hiệu năng vẫn là của PG 16.
+2. ~~CI và PostgreSQL 17 chưa chạy lần nào (D5).~~ Xong 2026-12-23: 4/4 nhóm CI đạt trên PostgreSQL 17 (Rust 176 pass/0 fail/2 ignored, vitest, e2e giả lập 58, e2e thật 30, deny + audit). Lượt đầu hỏng cả hai nhóm e2e vì `vite preview` nghe ở `::1`; đã cố định 127.0.0.1. Số đo hiệu năng vẫn là của PG 16.
 3. ~~LMS trả nhầm "không tìm thấy" hàng loạt thì khóa 200 người mỗi 5 phút.~~ Đã xử lý: xem mục "Tự dừng khóa tài khoản" bên dưới. Còn lại: nối cảnh báo từ log tới người trực.
 4. Đồng bộ LMS: 2.000 người mất khoảng 50 phút một vòng, nên thu hồi quyền ở LMS có thể trễ chừng đó. Cần chốt mức trễ chấp nhận được.
 5. Pentest; thử qua Caddy/TLS (thân 5 MB, 120 giây, WebSocket); Safari và Firefox.
