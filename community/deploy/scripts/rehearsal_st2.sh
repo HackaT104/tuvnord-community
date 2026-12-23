@@ -143,7 +143,8 @@ that "không còn gì của Community" test ! -e /opt/community -a ! -e /etc/com
 SECONDS=0
 "${INSTALL[@]}"
 psqlc -c 'CREATE DATABASE fake_lms'
-export FAKE_LMS_DATABASE_URL="postgres://postgres:$(cat /etc/community/db-superuser)@127.0.0.1:5433/fake_lms"
+export FAKE_LMS_DATABASE_URL
+FAKE_LMS_DATABASE_URL="postgres://postgres:$(cat /etc/community/db-superuser)@127.0.0.1:5433/fake_lms"
 "$FAKE" init 1 >/dev/null # chỉ để có role; dữ liệu lấy từ bản dump
 psqlc -c 'DROP DATABASE fake_lms' -c 'CREATE DATABASE fake_lms'
 docker exec -i community-db pg_restore -U postgres --exit-on-error -d fake_lms <"$W/lms.dump"
