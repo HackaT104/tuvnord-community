@@ -1,0 +1,10 @@
+[Unit]
+Description=TUV NORD Learning Community - backup
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/community/current/deploy/scripts/backup.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=3600

@@ -1,0 +1,66 @@
+# Site của Community. install.sh thay __DOMAIN__ rồi ghi ra /etc/community/community.caddy; Caddyfile chính `import` tệp đó.
+# Không đặt tùy chọn toàn cục ở đây: chúng sẽ áp cả cho LMS.
+__DOMAIN__ {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# /healthz, /readyz và /metrics cố ý không có ở đây.
+	@api path /api/* /auth/* /ws
+	handle @api {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy 127.0.0.1:8090 {
+			transport http {
+				dial_timeout 3s
+				# Tải tệp lên được phép tới 120 giây ở API.
+				response_header_timeout 130s
+			}
+			# Nạp lại cấu hình Caddy không làm mọi người trong chat rớt cùng lúc.
+			stream_close_delay 5m
+		}
+	}
+
+	handle {
+		root * /opt/community/current/web
+		header {
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+			Cache-Control "no-cache"
+		}
+		# Tên tệp có mã băm nên giữ mãi được; thiếu tệp thì 404, không trả trang chủ thay cho mã JavaScript.
+		handle /assets/* {
+			@co file
+			header @co Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	log {
+		output file /var/log/caddy/community.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+		# Mã đăng nhập nằm trong địa chỉ của /auth/callback.
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace code REDACTED
+					replace state REDACTED
+				}
+				request>headers>Cookie delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+}

@@ -1,0 +1,38 @@
+# PostgreSQL của Community. Chỉ nghe trong máy. Đổi phiên bản: sửa cả tag lẫn mã băm; đổi bản lớn (17 → 18) phải dump và restore.
+name: community
+services:
+  db:
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    container_name: community-db
+    restart: unless-stopped
+    ports: ["127.0.0.1:5433:5432"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/superuser
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - community-pgdata:/var/lib/postgresql/data
+    secrets: [superuser]
+    command: >-
+      postgres -c shared_buffers=160MB -c max_connections=40 -c work_mem=8MB -c maintenance_work_mem=64MB
+      -c effective_cache_size=512MB -c random_page_cost=1.1 -c log_min_duration_statement=1000 -c log_lock_waits=on
+    shm_size: 128m
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.5
+    pids_limit: 200
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: "5" }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  community-pgdata:
+    name: community-pgdata
+secrets:
+  superuser:
+    file: /etc/community/db-superuser

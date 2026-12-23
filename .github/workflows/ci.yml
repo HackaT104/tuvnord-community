@@ -59,8 +59,6 @@ jobs:
           set -o pipefail
           cargo test --workspace --locked -- --nocapture 2>&1 | tee test.log
           if grep -q "SKIPPED" test.log; then echo "::error::Có test bị bỏ qua vì thiếu biến môi trường"; exit 1; fi
-      - name: Build release (CPU baseline, không target-cpu=native)
-        run: cargo build --release --locked -p community-api -p community-scan -p store
 
   supply-chain:
     name: cargo deny + audit
@@ -138,3 +136,54 @@ jobs:
         working-directory: community/web
         env:
           CI: "true"
+
+  release:
+    name: Gói phát hành + diễn tập triển khai
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-auditable
+            community/target
+          key: release-${{ runner.os }}-${{ hashFiles('community/Cargo.lock', 'community/rust-toolchain.toml') }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: community/web/package-lock.json
+      - name: Kiểm script
+        run: shellcheck -x -P SCRIPTDIR deploy/scripts/*.sh
+      - name: Build release (CPU baseline; danh sách thư viện nằm trong binary)
+        run: |
+          command -v cargo-auditable || cargo install --locked cargo-auditable
+          cargo auditable build --release --locked -p community-api -p community-scan -p store -p fake-lms
+      - run: npm ci && npm run build
+        working-directory: community/web
+      - name: Đóng gói
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg"
+          deploy/scripts/package.sh "${GITHUB_SHA::12}" "$RUNNER_TEMP/pkg"
+          if tar tzf "$RUNNER_TEMP"/pkg/*.tar.gz | grep -i fake; then echo "::error::LMS giả nằm trong gói"; exit 1; fi
+          mkdir "$RUNNER_TEMP/out" && cp "$RUNNER_TEMP"/pkg/* "$RUNNER_TEMP/out/" && ls -l "$RUNNER_TEMP/out"
+      - name: Cài Caddy cùng phiên bản với máy chủ
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends caddy
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o caddy.tgz https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz
+          echo "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  caddy.tgz" | sha256sum -c
+          tar xzf caddy.tgz caddy && sudo install -m 755 caddy /usr/bin/caddy && caddy version
+      - name: Diễn tập cài đặt, nâng cấp, quay lui, sao lưu, khôi phục, cảnh báo
+        run: sudo --preserve-env=GITHUB_ACTIONS deploy/scripts/rehearsal.sh "$RUNNER_TEMP/pkg" "${GITHUB_SHA::12}" target/release/fake-lms
+      - name: Lưu gói (chỉ gói đã diễn tập đạt)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: community-${{ github.sha }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+          compression-level: 0

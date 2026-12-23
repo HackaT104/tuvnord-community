@@ -1,0 +1,8 @@
+[Unit]
+Description=TUV NORD Learning Community - health check and alerts
+
+[Service]
+Type=oneshot
+ExecStart=/opt/community/current/deploy/scripts/check.sh
+StateDirectory=community-check
+TimeoutStartSec=120

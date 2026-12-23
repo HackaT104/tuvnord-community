@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Diễn tập các script triển khai trên máy CI dùng một lần (systemd + Docker thật, dữ liệu giả). KHÔNG chạy ở máy khác.
+# Dùng: rehearsal.sh <thư mục có gói A> <phiên bản A> <binary fake-lms>
+set -euo pipefail
+[ "${GITHUB_ACTIONS:-}" = true ] && [ "$(id -u)" = 0 ] && [ ! -e /etc/community ] || { echo "chỉ chạy bằng root trên máy CI trống" >&2; exit 2; }
+DIR="$(readlink -f "$1")" A="$2" FAKE="$(readlink -f "$3")"
+W="$(mktemp -d)"
+H=community.test
+SITE="https://$H"
+CUR=/opt/community/current/deploy/scripts
+trap 'echo "HỎNG ở dòng $LINENO" >&2; journalctl -u community-api -u community-scan -u caddy -n 40 --no-pager -o cat; docker logs --tail 20 community-db' ERR
+step() { printf '\n=== %s\n' "$*"; }
+ok() { echo "  đạt: $*"; }
+fail() { echo "  KHÔNG ĐẠT: $*" >&2; false; }
+# Không viết `lệnh && ok`: khi lệnh hỏng, bash bỏ qua lặng lẽ và bài diễn tập xanh giả.
+eq() { if [ "$1" = "$2" ]; then ok "$3"; else fail "$3 (được '$1', cần '$2')"; fi; }
+that() { local m="$1"; shift; if "$@"; then ok "$m"; else fail "$m"; fi; }
+refuses() { local m="$1"; shift; if "$@" >"$W/out" 2>&1; then cat "$W/out"; fail "$m"; else ok "$m"; fi; }
+running() { basename "$(readlink -f /opt/community/current)"; }
+# Gói giả làm phiên bản khác: cùng nội dung, đổi tên; hàm $2 sửa nội dung trước khi đóng.
+repack() {
+  local d="$W/p/community-$1"
+  mkdir -p "$d"
+  tar xzf "$DIR/community-$A.tar.gz" -C "$d" --strip-components=1
+  echo "$1" >"$d/VERSION"
+  "$2" "$d"
+  (cd "$d" && rm SHA256SUMS && find . -type f ! -name SHA256SUMS -print0 | xargs -0 sha256sum >"$W/sums" && mv "$W/sums" SHA256SUMS)
+  tar czf "$DIR/community-$1.tar.gz" -C "$W/p" "community-$1"
+  (cd "$DIR" && sha256sum "community-$1.tar.gz" >"community-$1.tar.gz.sha256")
+}
+# Đăng nhập thật qua HTTPS và LMS giả; cookie phiên nằm trong $1.
+login() {
+  rm -f "$1"
+  local loc back
+  loc="$(curl -sf -c "$1" -o /dev/null -w '%{redirect_url}' "$SITE/auth/login")"
+  back="$(curl -s -o /dev/null -w '%{redirect_url}' --data-urlencode "login=hocvien1" --data-urlencode "password=$PASS" \
+    -d "${loc#*\?}" http://127.0.0.1:8091/sso/authorize)"
+  curl -sf -b "$1" -c "$1" -o /dev/null "$back"
+}
+api() { local m="$1" p="$2"; shift 2; curl -sf -b "$W/jar" -X "$m" -H "Origin: $SITE" "$SITE$p" "$@"; }
+status() { curl -s -b "$W/jar" -o /dev/null -w '%{http_code}' "$SITE$1"; }
+psqlc() { docker exec -i community-db psql -X -q -At -v ON_ERROR_STOP=1 -U postgres "$@"; }
+
+step "Caddy với chứng chỉ nội bộ"
+echo "127.0.0.1 $H" >>/etc/hosts
+printf '{\n\tlocal_certs\n}\n' >/etc/caddy/Caddyfile
+systemctl restart caddy
+
+step "Cài đặt"
+mkdir "$W/a"
+tar xzf "$DIR/community-$A.tar.gz" -C "$W/a" --strip-components=1
+READER="$(openssl rand -hex 16)"
+export LMS_DATABASE_URL="postgres://community_reader:$READER@127.0.0.1:5433/fake_lms"
+INSTALL=("$W/a/deploy/scripts/install.sh" --domain "$H" --lms-authorize-url http://127.0.0.1:8091/sso/authorize --with-caddy)
+"${INSTALL[@]}"
+sha256sum /etc/community/* >"$W/etc1"
+"${INSTALL[@]}" >/dev/null
+that "chạy lại không đổi bí mật hay cấu hình" sha256sum --quiet -c "$W/etc1"
+eq "$(find /etc/community -name '*.env' -perm 600 -user root | wc -l)" 3 "3 tệp bí mật chỉ root đọc được"
+eq "$(grep -c "import /etc/community" /etc/caddy/Caddyfile)" 1 "chỉ một dòng import trong Caddyfile"
+eq "$(ss -Hltn 'sport = :5433' | awk '{print $4}' | sort -u | paste -sd' ')" 127.0.0.1:5433 "PostgreSQL chỉ nghe trong máy"
+
+step "LMS giả (database riêng trong cùng cluster)"
+psqlc -c 'CREATE DATABASE fake_lms'
+FAKE_LMS_DATABASE_URL="postgres://postgres:$(cat /etc/community/db-superuser)@127.0.0.1:5433/fake_lms"
+export FAKE_LMS_DATABASE_URL
+PASS="$("$FAKE" init 3 | awk '$1=="hocvien1" {print $2}')"
+echo "ALTER ROLE community_reader PASSWORD '$READER'" | psqlc
+COMMUNITY_CALLBACK_URL="$SITE/auth/callback" BIND=127.0.0.1:8091 "$FAKE" >"$W/fake.log" 2>&1 &
+FAKE_PID=$!
+sleep 1
+
+step "Triển khai lần đầu ($A)"
+"$W/a/deploy/scripts/deploy.sh" "$DIR/community-$A.tar.gz"
+eq "$(running)" "$A" "đang chạy $A"
+CA="$(find /var/lib/caddy -name root.crt | head -1)"
+cp "$CA" "$W/ca.crt"
+export CURL_CA_BUNDLE="$W/ca.crt"
+eq "$(curl -s -o "$W/index" -D "$W/h" -w '%{http_code}' "$SITE/")" 200 "trang chủ qua HTTPS"
+that "có CSP" grep -qi '^content-security-policy: default-src' "$W/h"
+that "có HSTS" grep -qi '^strict-transport-security' "$W/h"
+JS="$(grep -o '/assets/[^"]*\.js' "$W/index" | head -1)"
+curl -sf -o /dev/null -D "$W/h" "$SITE$JS"
+that "tệp giao diện được lưu lâu dài" grep -qi 'cache-control: public.*immutable' "$W/h"
+eq "$(status /assets/khong-co.js)" 404 "tệp giao diện thiếu trả 404"
+eq "$(status /c/abc)" 200 "đường dẫn của ứng dụng trả trang chủ"
+for p in metrics readyz; do
+  curl -s -o "$W/got" "$SITE/$p"
+  that "/$p không lộ ra ngoài" cmp -s "$W/got" "$W/index"
+done
+
+step "Dùng thử qua HTTPS"
+login "$W/jar"
+eq "$(status /api/me)" 200 "đăng nhập"
+C="$(api GET /api/communities | jq -r '[.. | objects | select(.kind? == "course")][0].id')"
+ask() { api POST "/api/communities/$C/questions" -H 'Content-Type: application/json' -d "{\"title\":\"$1\",\"body_md\":\"Nội dung thử của bài diễn tập\"}" >/dev/null; }
+titles() { psqlc -d community -c "SELECT title FROM questions ORDER BY created_at" | paste -sd'|'; }
+ask "Câu hỏi trước khi sao lưu"
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d >"$W/a.png"
+FILE="$(api POST "/api/communities/$C/attachments?name=anh.png" -H 'Content-Type: image/png' --data-binary "@$W/a.png" | jq -r .id)"
+eq "$(status "/api/attachments/$FILE")" 200 "tải tệp lên và tải về"
+eq "$(head -c 7000000 /dev/zero | curl -s -b "$W/jar" -H "Origin: $SITE" -o /dev/null -w '%{http_code}' --data-binary @- "$SITE/api/communities/$C/attachments?name=to.png")" 413 "tệp quá lớn bị chặn"
+eq "$(psqlc -d community -c "SELECT count(*) FROM rate_limits WHERE bucket LIKE 'login:ip:127.0.0.1%'")" 1 "API thấy đúng địa chỉ người dùng qua Caddy"
+
+step "Sao lưu"
+systemctl start community-backup.service
+B="$(find /var/backups/community -mindepth 1 -maxdepth 1 | sort | tail -1)"
+eq "$(cat "$B/files")" "$(find /var/lib/community/uploads -type f | wc -l)" "đủ tệp đính kèm"
+ask "Câu hỏi sau khi sao lưu"
+
+step "Nâng cấp"
+repack B true
+"$CUR/deploy.sh" "$DIR/community-B.tar.gz"
+eq "$(running)" B "đang chạy B"
+eq "$(status /api/me)" 200 "phiên đăng nhập còn nguyên"
+T="$(find /var/backups/community -maxdepth 1 -name '*truoc-B')"
+that "có bản sao lưu trước khi nâng cấp" test -s "$T/db.dump"
+eq "$(find "$T/uploads" -type f -links 1 | wc -l)" 0 "tệp cũ dùng chung chỗ với bản sao lưu trước"
+
+step "Gói bị sửa và gói hỏng"
+cp "$DIR/community-B.tar.gz" "$DIR/community-sua.tar.gz"
+sed 's/community-B/community-sua/' "$DIR/community-B.tar.gz.sha256" >"$DIR/community-sua.tar.gz.sha256"
+printf x >>"$DIR/community-sua.tar.gz"
+refuses "từ chối gói sai mã băm" "$CUR/deploy.sh" "$DIR/community-sua.tar.gz"
+break_api() { printf '#!/bin/sh\nexit 1\n' >"$1/bin/community-api"; }
+repack hong break_api
+refuses "bản hỏng làm deploy báo lỗi" "$CUR/deploy.sh" "$DIR/community-hong.tar.gz"
+that "nói rõ đã quay lại bản nào" grep -q "đã quay lại B" "$W/out"
+eq "$(running) $(status /api/me)" "B 200" "tự quay lại B và vẫn phục vụ"
+
+step "Quay lui bằng tay"
+SECONDS=0
+"$CUR/rollback.sh"
+eq "$(running) $(status /api/me)" "$A 200" "quay lại $A trong ${SECONDS} giây"
+
+step "Khôi phục"
+refuses "không có --yes thì không làm gì" "$CUR/restore.sh" "$B"
+eq "$(titles)" "Câu hỏi trước khi sao lưu|Câu hỏi sau khi sao lưu" "dữ liệu chưa bị đụng"
+cp -a "$B" "$W/hong"
+printf x >>"$W/hong/db.dump"
+refuses "từ chối bản sao lưu hỏng" "$CUR/restore.sh" "$W/hong" --yes
+rm -f "$(find /var/lib/community/uploads -type f | head -1)"
+SECONDS=0
+"$CUR/restore.sh" "$B" --yes
+ok "khôi phục trong ${SECONDS} giây"
+eq "$(titles)" "Câu hỏi trước khi sao lưu" "dữ liệu về đúng lúc sao lưu"
+eq "$(status /api/me)" 401 "phiên cũ không dùng lại được"
+login "$W/jar"
+eq "$(status /api/me) $(status "/api/attachments/$FILE")" "200 200" "đăng nhập lại, tệp đã mất có lại"
+ask "Câu hỏi sau khi khôi phục"
+ok "ghi được dữ liệu mới"
+
+step "Cảnh báo"
+printf '#!/bin/sh\ncat >>%s/alerts\n' "$W" >/etc/community/alert
+chmod 700 /etc/community/alert
+systemctl start community-check.service
+cat "$W/alerts" 2>/dev/null || true
+: >"$W/alerts"
+systemctl stop community-scan
+systemctl start community-check.service
+systemctl start community-check.service
+eq "$(grep -c 'community-scan không chạy' "$W/alerts")" 1 "dịch vụ dừng: báo đúng một lần"
+systemctl start community-scan
+systemctl start community-check.service
+eq "$(grep -c 'đã hết: community-scan' "$W/alerts")" 1 "báo khi đã hết"
+
+step "Khởi động lại PostgreSQL"
+docker restart community-db >/dev/null
+for _ in $(seq 30); do [ "$(status /api/me)" = 200 ] && break; sleep 1; done
+eq "$(status /api/me)" 200 "API tự nối lại"
+eq "$(systemctl show -p NRestarts --value community-api)" 0 "API không bị khởi động lại lần nào"
+
+step "Tài nguyên lúc rảnh"
+systemctl show community-api -p MemoryCurrent -p MemoryPeak
+docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' community-db
+kill "$FAKE_PID"
+trap - ERR
+printf '\nDIỄN TẬP ĐẠT\n'

@@ -1,0 +1,56 @@
+[Unit]
+Description=TUV NORD Learning Community - API
+After=network.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+User=community
+Group=community
+Environment=RUST_LOG=info MALLOC_ARENA_MAX=2 BIND=127.0.0.1:8090 METRICS_BIND=127.0.0.1:8092 TRUST_PROXY=1 UPLOAD_DIR=/var/lib/community/uploads
+# Địa chỉ database và LMS (chứa mật khẩu), quyền 0600.
+EnvironmentFile=/etc/community/api.env
+ExecStart=/opt/community/current/bin/community-api
+Restart=always
+RestartSec=3
+# API tự chờ tối đa 15 giây cho yêu cầu đang chạy và WebSocket.
+TimeoutStopSec=25
+StateDirectory=community
+StateDirectoryMode=0750
+# Trình quét (nhóm community) đọc được tệp; người khác thì không.
+UMask=0027
+
+MemoryHigh=450M
+MemoryMax=512M
+CPUQuota=150%
+LimitNOFILE=8192
+TasksMax=128
+
+# Chỉ nói chuyện với PostgreSQL, LMS và Caddy trong cùng máy.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectSystem=strict
+ReadWritePaths=/var/lib/community
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

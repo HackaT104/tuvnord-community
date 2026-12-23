@@ -1,0 +1,46 @@
+# Vận hành Community
+
+**Trạng thái:** các script được diễn tập tự động trên máy CI dùng một lần mỗi lần đẩy mã (`community/deploy/scripts/rehearsal.sh`). Chưa chạy trên máy chủ nào.
+
+Cần: Ubuntu 24.04, Docker có `docker compose`, Caddy từ 2.7 trở lên, quyền root.
+
+## Cài lần đầu
+Giải nén gói phát hành, rồi trong thư mục `deploy/scripts`:
+```bash
+LMS_DATABASE_URL='postgres://community_reader:MAT_KHAU@127.0.0.1:5432/TEN_DATABASE' ./install.sh --domain TEN_MIEN --lms-authorize-url https://TEN_MIEN_LMS/sso/authorize
+```
+`install.sh` không đụng tới Caddy nếu không có `--with-caddy`. Có cờ đó thì nó thêm **một dòng import** vào Caddyfile, kiểm tra, và trả lại tệp cũ nếu cấu hình sai.
+
+## Việc hằng ngày
+Các script nằm ở `/opt/community/current/deploy/scripts/`.
+
+| Việc | Lệnh |
+|---|---|
+| Triển khai | `deploy.sh community-<phiên bản>.tar.gz` (kèm tệp `.sha256`) |
+| Quay lại bản trước | `rollback.sh` |
+| Sao lưu ngay | `systemctl start community-backup` |
+| Khôi phục | `restore.sh /var/backups/community/<bản> --yes` |
+| Xem log | `journalctl -u community-api` |
+
+- `deploy.sh` luôn sao lưu trước khi đổi lược đồ, và tự quay lại bản cũ nếu bản mới không sẵn sàng sau 30 giây.
+- `rollback.sh` không đụng tới dữ liệu. Vì vậy mỗi migration phải tương thích với bản mã liền trước.
+- `restore.sh` không xóa dữ liệu đang có: database cũ được đổi tên, thư mục tệp được chuyển sang bên, tên mới in ra ở cuối. Mọi người phải đăng nhập lại. Cần chỗ trống bằng dữ liệu hiện có.
+
+## Lịch chạy (giờ Việt Nam)
+0 giờ sao lưu · 1 giờ cập nhật mẫu virus · 2 giờ quét lại PDF · 5 phút một lần kiểm tra và cảnh báo.
+
+## Cảnh báo
+`community-check` báo khi: dịch vụ dừng, API không sẵn sàng, thông báo hoặc tệp chờ quét bị dồn, LMS trả sai hoặc không đồng bộ được 30 phút, RAM khả dụng dưới 500 MB, ổ đĩa trên 85%, không có bản sao lưu trong 26 giờ, mẫu virus cũ quá 3 ngày. Mỗi vấn đề báo một lần, nhắc lại sau 6 giờ, và báo khi hết.
+
+Nơi nhận: tệp thực thi `/etc/community/alert`, nhận nội dung qua stdin. Chưa có tệp này thì cảnh báo **chỉ nằm trong journal** (chờ quyết định S4). Cả máy chết thì không có cảnh báo nào: cần thêm dịch vụ theo dõi từ bên ngoài.
+
+## Sao lưu
+`/var/backups/community`, giữ 7 ngày. **Chưa có bản ngoài máy và chưa mã hóa** (chờ quyết định S5): hỏng ổ đĩa là mất cả dữ liệu lẫn bản sao lưu. Phải xong trước khi có người dùng thật.
+
+## Tệp trên máy
+| Đường dẫn | Nội dung |
+|---|---|
+| `/opt/community/releases`, `current` | các bản phát hành (giữ 5), bản đang chạy |
+| `/etc/community` | cấu hình và mật khẩu (0600, root), sinh ngẫu nhiên lúc cài |
+| `/var/lib/community/uploads` | tệp đính kèm |
+| volume Docker `community-pgdata` | database |

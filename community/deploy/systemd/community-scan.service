@@ -2,7 +2,7 @@
 # Cần: gói clamav; user hệ thống `community-scan` thuộc nhóm đọc được UPLOAD_DIR.
 [Unit]
 Description=TUV NORD Learning Community - virus scanner
-After=network.target
+After=network.target docker.service
 
 [Service]
 User=community-scan
@@ -10,7 +10,7 @@ SupplementaryGroups=community
 Environment=RUST_LOG=info UPLOAD_DIR=/var/lib/community/uploads SCAN_LOCK=/var/lib/community-scan/lock
 # SCAN_DATABASE_URL (chứa mật khẩu), quyền 0600.
 EnvironmentFile=/etc/community/scan.env
-ExecStart=/opt/community/bin/community-scan
+ExecStart=/opt/community/current/bin/community-scan
 Restart=always
 RestartSec=10
 StateDirectory=community-scan

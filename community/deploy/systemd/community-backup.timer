@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Community backup
+
+[Timer]
+# 0 giờ sáng Việt Nam: xong trước khi cập nhật mẫu virus (1 giờ) và quét lại (2 giờ).
+OnCalendar=*-*-* 17:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
