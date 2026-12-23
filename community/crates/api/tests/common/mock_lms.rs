@@ -1,28 +1,12 @@
-//! Client S2S tới LMS + bản mock (dữ liệu giả). Hợp đồng là PROPOSED (docs/LMS_INTEGRATION.md).
-use std::{
-    collections::HashMap,
-    sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
+//! LMS trong bộ nhớ, chỉ dùng cho test. Client HTTP thật và LMS giả chạy riêng: crates/lms, crates/fake-lms.
+use std::{collections::HashMap, sync::Mutex};
+
+use community_api::lms::{
+    BoxFut, LmsClient, LmsError, LmsIdentity,
+    hmac_auth::{self, Verifier},
+    now_secs, pkce_challenge,
 };
-
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
-
-use crate::hmac_auth::{self, Verifier};
-
-pub use services::lms::{BoxFut, Enrollment, LmsClient, LmsError, LmsIdentity, Organization};
-
-pub fn now_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-pub fn pkce_challenge(verifier: &str) -> String {
-    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
-}
 
 struct Issued {
     identity: LmsIdentity,

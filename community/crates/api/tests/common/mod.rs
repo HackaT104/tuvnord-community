@@ -9,13 +9,16 @@ use axum::{
 };
 use community_api::{
     AppState,
-    lms::{LmsIdentity, MockLms, pkce_challenge},
+    lms::{LmsIdentity, pkce_challenge},
     router,
 };
 use http_body_util::BodyExt;
 use sqlx::{Executor, PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+mod mock_lms;
+pub use mock_lms::MockLms;
 
 pub const ORIGIN: &str = "https://community.test";
 
@@ -109,6 +112,7 @@ pub async fn setup_rt(limits: community_api::Limits, rt: realtime::Config) -> Op
         hub: hub.clone(),
         uploads: community_api::attachments::Uploads::disabled(),
         ws_pending: community_api::ratelimit::PerKey::new(200),
+        metrics: Default::default(),
     };
     Some(Env {
         app: router(state.clone()),

@@ -79,6 +79,12 @@ impl Store {
     pub fn path(&self, id: Uuid) -> PathBuf {
         svc::path(&self.dir, id)
     }
+    pub fn used(&self) -> u64 {
+        self.used.load(Ordering::SeqCst)
+    }
+    pub fn max_total(&self) -> u64 {
+        self.max_total
+    }
     async fn write(&self, id: Uuid, data: &[u8]) -> std::io::Result<()> {
         let size = data.len() as u64;
         if self.used.fetch_add(size, Ordering::SeqCst) + size > self.max_total {

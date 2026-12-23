@@ -1,7 +1,7 @@
 use std::{env, sync::Arc};
 
 use axum::serve::ListenerExt;
-use community_api::{AppState, attachments::Uploads, lms::MockLms, router};
+use community_api::{AppState, attachments::Uploads, lms::client::HttpLms, ops, router};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 #[tokio::main]
@@ -10,6 +10,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .json()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
+    // Cấu hình sai thì dừng ngay, trước khi chạm database.
+    let lms = Arc::new(HttpLms::new(
+        &env::var("LMS_API_URL")?,
+        &env::var("LMS_HMAC_KEY")?,
+        &env::var("LMS_HMAC_KEY_ID").unwrap_or_else(|_| "1".into()),
+    )?);
+    let metrics = Arc::new(ops::Metrics::default());
+    let metrics_bind = env::var("METRICS_BIND")
+        .ok()
+        .map(|v| ops::parse_bind(&v))
+        .transpose()?;
     let url = env::var("DATABASE_URL")?;
     // Giới hạn chờ kết nối (3 s) và thời gian truy vấn (statement_timeout) ⇒ quá tải trả 503 nhanh thay vì xếp hàng tới 30 s.
     let pool = PgPoolOptions::new()
@@ -37,11 +48,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Từ chối chạy nếu role bỏ qua RLS.
     db.assert_role_safe(false).await?;
     db.assert_search_role_safe().await?;
-    // Phase 2: chỉ có mock LMS. Client thật được thêm khi hợp đồng LMS được xác nhận.
-    let lms = Arc::new(MockLms::new(env::var("LMS_HMAC_KEY")?.as_bytes()));
+    store::migrate::assert_current(db.pool()).await?;
     // Đồng bộ định kỳ membership từ LMS (5 phút/lần; khóa advisory ngăn chạy trùng).
     let sync_lms = lms.clone();
     let sync_db = db.clone();
+    let sync_metrics = metrics.clone();
     let mut policy = services::community::SyncPolicy::default();
     if let Ok(v) = env::var("LMS_SYNC_MAX_LOCK_PERCENT") {
         policy.max_lock_percent = v.parse()?;
@@ -53,7 +64,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
         loop {
             tick.tick().await;
-            match services::community::sync_stale(&sync_db, sync_lms.as_ref(), policy).await {
+            let r = services::community::sync_stale(&sync_db, sync_lms.as_ref(), policy).await;
+            sync_metrics.sync_done(r.as_ref().ok());
+            match r {
                 Ok(st) => tracing::info!(?st, "membership sync"),
                 Err(e) => tracing::error!(error = %e, "membership sync failed"),
             }
@@ -61,6 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let uploads = uploads_from_env().await?;
     // Worker thông báo: role riêng (BYPASSRLS, quyền hẹp). Không cấu hình ⇒ KHÔNG có thông báo mới (sự kiện vẫn nằm trong outbox, không mất).
+    let mut worker = None;
     match env::var("WORKER_DATABASE_URL") {
         Ok(url) => {
             let wp = PgPoolOptions::new()
@@ -71,6 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
                 .await?;
             store::Db::new(wp.clone()).assert_role_safe(true).await?;
+            worker = Some(wp.clone());
             let rp = wp.clone();
             tokio::spawn(async move {
                 let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
@@ -133,7 +148,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         uploads,
         // Cả văn phòng/lớp học có thể chung một IP và cùng nối lại; mỗi lần bắt tay chỉ mất vài chục ms.
         ws_pending: community_api::ratelimit::PerKey::new(200),
+        metrics,
     };
+    if let Some(addr) = metrics_bind {
+        let wp = worker.ok_or("METRICS_BIND cần WORKER_DATABASE_URL")?;
+        let l = tokio::net::TcpListener::bind(addr).await?;
+        let r = ops::router(state.clone(), wp);
+        tokio::spawn(async move {
+            if let Err(e) = axum::serve(l, r).await {
+                tracing::error!(error = %e, "cổng số liệu vận hành đã dừng");
+            }
+        });
+    }
     tokio::spawn(community_api::ws::dispatcher(state.clone()));
     tokio::spawn(community_api::ws::session_sweeper(state.clone()));
     let hub = state.hub.clone();

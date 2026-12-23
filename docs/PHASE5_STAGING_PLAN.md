@@ -119,3 +119,11 @@ S1–S3 cần trước ST3, các mục còn lại cần trước bước ghi tro
 | S5 | Mất tối đa bao nhiêu dữ liệu, sao lưu để ở đâu, giữ bao lâu | 24 giờ; mã hóa, để ngoài máy chủ; giữ 30 ngày | ST5 |
 | S6 | Pentest | Bên thứ ba độc lập | ST6 |
 | S7 | Người phụ trách mã LMS để chốt hợp đồng SSO | Bạn chỉ định | càng sớm càng tốt |
+
+---
+## Tiến độ ST0 (2026-12-23) — CHƯA XONG
+**Yêu cầu mới của chủ dự án:** Community sẽ tích hợp vào LMS và dùng chung dữ liệu database. Điều này khác ADR-001 và DATABASE_DESIGN (đang chọn database riêng, không đọc trực tiếp LMS). **Chưa chốt:** (1) Community chỉ đọc dữ liệu LMS qua view, nội dung ở database riêng; hay (2) gộp vào database LMS ở schema riêng. Nếu chọn (2): `deploy/db/grants.sql` đang cấp quyền ghi cho mọi bảng trong `public`, phải sửa trước.
+
+**Đã có mã:** client HTTP tới LMS (`crates/lms`), LMS giả (`crates/fake-lms`, không nằm trong gói production), `community-migrate`, số liệu vận hành ở `METRICS_BIND`, đồng bộ dừng sau 5 lỗi liên tiếp. Client HTTP có thể được thay bằng bản đọc database tùy quyết định trên; các phần còn lại giữ nguyên.
+**Cấu hình API mới:** `LMS_API_URL` (bắt buộc, https), `LMS_HMAC_KEY` (≥ 32 ký tự), `LMS_HMAC_KEY_ID`, `METRICS_BIND`. API không khởi động nếu database cũ hơn mã.
+**Còn lại:** quyết định dùng chung dữ liệu, tài liệu hợp đồng đăng nhập gửi bên LMS, ADR-025.

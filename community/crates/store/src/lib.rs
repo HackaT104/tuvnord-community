@@ -101,6 +101,7 @@ impl Db {
 }
 
 pub mod actor;
+pub mod migrate;
 pub mod outbox;
 pub mod rate_limit;
 pub mod retention;

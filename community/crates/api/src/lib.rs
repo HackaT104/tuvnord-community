@@ -7,12 +7,11 @@ pub mod communities;
 pub mod error;
 pub mod feed;
 pub mod forum;
-pub mod hmac_auth;
-pub mod lms;
 pub mod middleware;
 pub mod moderation;
 pub mod notify;
 pub mod openapi;
+pub mod ops;
 pub mod qa;
 pub mod ratelimit;
 pub mod search;
@@ -20,6 +19,7 @@ pub mod session;
 pub mod sso;
 pub mod votes;
 pub mod ws;
+pub use lms_contract as lms;
 
 use std::sync::Arc;
 
@@ -50,6 +50,7 @@ pub struct AppState {
     pub uploads: attachments::Uploads,
     /// Kết nối WebSocket chưa xuất trình vé, theo IP: người chưa đăng nhập không chiếm được hết chỗ kết nối.
     pub ws_pending: ratelimit::PerKey<String>,
+    pub metrics: Arc<ops::Metrics>,
 }
 
 /// (số lần, cửa sổ giây). Giá trị khởi điểm, chưa hiệu chỉnh bằng dữ liệu thực.
@@ -292,6 +293,10 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(axum::middleware::from_fn(middleware::request_id))
         .layer(axum::middleware::from_fn(middleware::security_headers))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            ops::count_requests,
+        ))
         .with_state(state)
 }
 

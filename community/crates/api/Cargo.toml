@@ -10,6 +10,7 @@ domain = { path = "../domain" }
 store = { path = "../store" }
 services = { path = "../services" }
 realtime = { path = "../realtime" }
+lms-contract = { path = "../lms" }
 axum.workspace = true
 tokio.workspace = true
 serde.workspace = true

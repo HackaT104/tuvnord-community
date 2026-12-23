@@ -1,0 +1,22 @@
+[package]
+name = "lms-contract"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+tracing.workspace = true
+hmac = "0.12"
+sha2 = "0.10"
+subtle = "2.6.1"
+hex = "0.4.3"
+base64 = "0.22"
+# Không bật proxy hệ thống, nén hay cookie. Chứng chỉ gốc lấy từ hệ điều hành.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+[dev-dependencies]
+tokio.workspace = true
+axum.workspace = true

@@ -411,6 +411,41 @@ async fn count(e: &Env, status: &str) -> i64 {
         .unwrap()
 }
 
+/// LMS chết giữa lượt: dừng sớm thay vì chờ hết giờ cho từng người, và không khóa ai kể cả người vừa bị báo "không tìm thấy".
+#[tokio::test]
+async fn sync_stops_early_when_lms_is_down() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Dying(AtomicUsize);
+    impl LmsClient for Dying {
+        fn exchange<'a>(
+            &'a self,
+            _: &'a str,
+            _: &'a str,
+        ) -> BoxFut<'a, Result<LmsIdentity, LmsError>> {
+            Box::pin(async { Err(LmsError::Unavailable) })
+        }
+        fn introspect<'a>(&'a self, _: Uuid) -> BoxFut<'a, Result<LmsIdentity, LmsError>> {
+            let n = self.0.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                Err(if n < 3 {
+                    LmsError::NotFound
+                } else {
+                    LmsError::Unavailable
+                })
+            })
+        }
+    }
+    let Some(e) = setup().await else { return };
+    stale_users(&e, 60).await;
+    let lms = Dying(AtomicUsize::new(0));
+    let st = sync_stale(&e.db, &lms, SyncPolicy::default())
+        .await
+        .unwrap();
+    assert_eq!((st.failed, st.held, st.deleted), (5, 3, 0), "{st:?}");
+    assert_eq!(lms.0.load(Ordering::SeqCst), 8);
+    assert_eq!(count(&e, "active").await, 60);
+}
+
 /// LMS trả sai hàng loạt: không ai bị khóa hay mất phiên, người khác vẫn được đồng bộ, và tự hồi phục khi LMS đúng lại.
 #[tokio::test]
 async fn mass_not_found_is_held_then_recovers() {

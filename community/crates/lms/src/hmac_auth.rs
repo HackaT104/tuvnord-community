@@ -30,6 +30,12 @@ pub fn sign(key: &[u8], ts: i64, nonce: &str, body: &[u8]) -> String {
     hex::encode(mac(key, ts, nonce, body))
 }
 
+/// Phần được ký của một lời gọi: tên thao tác rồi tới thân. Có tên thao tác để chữ ký của lời gọi này không dùng được cho lời
+/// gọi khác. Không ký đường dẫn vì proxy có thể đổi tiền tố.
+pub fn request_payload(action: &str, body: &[u8]) -> Vec<u8> {
+    [action.as_bytes(), b"\n", body].concat()
+}
+
 /// Phía nhận (LMS thật hoặc mock). Giữ nonce đã thấy trong cửa sổ.
 pub struct Verifier {
     key: Vec<u8>,

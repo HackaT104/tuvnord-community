@@ -199,6 +199,9 @@ pub const SYNC_LOCK_KEY: i64 = 0x434F_4D4D_5359;
 /// Chừng này người thì luôn được khóa bình thường: cộng đồng nhỏ, một người nghỉ đã vượt 10%.
 const LOCK_FLOOR: i64 = 5;
 
+/// Chừng này lỗi liên tiếp thì coi là LMS ngừng hoạt động.
+const LMS_DOWN_AFTER: usize = 5;
+
 /// Số người sắp khóa có vượt `percent`% của `total` không.
 fn too_many(locking: i64, total: i64, percent: i64) -> bool {
     locking > LOCK_FLOOR && locking * 100 > total * percent
@@ -267,22 +270,38 @@ async fn sync_batch(
     .await?;
     // Việc khóa để tới cuối lượt: phải biết cả lượt có bao nhiêu người mới phân biệt được "vài người nghỉ" với "LMS trả sai".
     let (mut missing, mut disabled) = (vec![], vec![]);
+    let mut streak = 0;
     for lms_id in ids {
-        match lms.introspect(lms_id).await {
-            Ok(identity) if !identity.is_active => disabled.push(lms_id),
-            Ok(identity) => match sync_user(db, &identity).await {
-                Ok(_) => stats.synced += 1,
-                // Một người lỗi dữ liệu không được chặn những người sau.
+        let answer = lms.introspect(lms_id).await;
+        streak = match &answer {
+            Err(LmsError::NotFound) | Ok(_) => 0,
+            Err(_) => streak + 1,
+        };
+        match answer {
+            Err(e) if streak >= LMS_DOWN_AFTER => {
+                stats.failed += 1;
+                stats.held = missing.len() + disabled.len();
+                // Mỗi lần chờ có thể mất nhiều giây; hỏi hết 200 người là giữ khóa và kết nối DB hàng chục phút. Những câu trả lời
+                // "không tìm thấy" nhận được ngay trước khi LMS hỏng cũng không đáng tin.
+                tracing::error!(error = ?e, streak, "LMS không trả lời; dừng lượt đồng bộ, không khóa ai");
+                return Ok(stats);
+            }
+            other => match other {
+                Ok(identity) if !identity.is_active => disabled.push(lms_id),
+                Ok(identity) => match sync_user(db, &identity).await {
+                    Ok(_) => stats.synced += 1,
+                    // Một người lỗi dữ liệu không được chặn những người sau.
+                    Err(e) => {
+                        tracing::warn!(error = %e, "không ghi được kết quả đồng bộ LMS của một người dùng");
+                        stats.failed += 1;
+                    }
+                },
+                Err(LmsError::NotFound) => missing.push(lms_id),
                 Err(e) => {
-                    tracing::warn!(error = %e, "không ghi được kết quả đồng bộ LMS của một người dùng");
+                    tracing_warn(&e);
                     stats.failed += 1;
                 }
             },
-            Err(LmsError::NotFound) => missing.push(lms_id),
-            Err(e) => {
-                tracing_warn(&e);
-                stats.failed += 1;
-            }
         }
     }
     let locking = (missing.len() + disabled.len()) as i64;

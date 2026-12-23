@@ -18,3 +18,7 @@ GRANT UPDATE (target_kind, target_id, detached, purge_after) ON attachments TO c
 GRANT USAGE ON SCHEMA public TO community_scan;
 GRANT SELECT (id, kind, scan, scanned_at, scan_attempts, created_at, file_gone), UPDATE (scan, scan_detail, scanned_at, scan_attempts) ON attachments TO community_scan;
 GRANT INSERT (event_type, payload), SELECT (id) ON outbox TO community_scan;
+-- Bảng phiên bản migration: chỉ community_owner được ghi; API chỉ đọc để kiểm tra lúc khởi động.
+REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM community_app, community_worker;
+-- Bảng phiên bản migration: chỉ community_owner được ghi; API chỉ đọc để kiểm tra lúc khởi động.
+REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM community_app, community_worker;

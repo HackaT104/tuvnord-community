@@ -60,7 +60,7 @@ jobs:
           cargo test --workspace --locked -- --nocapture 2>&1 | tee test.log
           if grep -q "SKIPPED" test.log; then echo "::error::Có test bị bỏ qua vì thiếu biến môi trường"; exit 1; fi
       - name: Build release (CPU baseline, không target-cpu=native)
-        run: cargo build --release --locked -p community-api -p community-scan
+        run: cargo build --release --locked -p community-api -p community-scan -p store
 
   supply-chain:
     name: cargo deny + audit
@@ -129,7 +129,7 @@ jobs:
           sudo systemctl mask clamav-freshclam.service
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends clamav
-      - run: cargo build --locked -p community-api -p community-scan
+      - run: cargo build --locked -p community-api -p community-scan -p store -p fake-lms
       - run: npm ci
         working-directory: community/web
       - run: npx playwright install --with-deps chromium
