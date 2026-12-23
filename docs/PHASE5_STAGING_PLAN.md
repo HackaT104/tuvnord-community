@@ -141,4 +141,4 @@ Gói phát hành, unit, PostgreSQL, Caddy và các script nằm ở `community/d
 **Chưa kiểm, để ST2:** quét EICAR qua unit, `freshclam` thật, các cô lập của unit (mạng, ghi tệp, vượt RAM), khôi phục trên máy trống.
 **Giới hạn:** dữ liệu diễn tập rất ít nên thời gian khôi phục không nói lên gì; nâng cấp mới thử giữa hai bản cùng lược đồ; chưa có bản sao lưu ngoài máy (S5) và chưa có nơi nhận cảnh báo (S4).
 
-**Trạng thái ghi danh LMS** (người của LMS suy ra, chưa đối chiếu mã): `active` và `completed` được đọc và viết; `withdrawn` chờ xác nhận chỉ đọc hay không xem được. `due_at` không phải hạn truy cập. Chờ tệp cấu trúc bảng để viết hai view.
+**Trạng thái ghi danh LMS** (người của LMS suy ra, chưa đối chiếu mã): `active` và `completed` được đọc và viết; `withdrawn` chờ xác nhận chỉ đọc hay không xem được. `due_at` không phải hạn truy cập. Đã nhận cấu trúc bảng; hai view ở `community/deploy/lms/community_views.sql`.

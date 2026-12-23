@@ -22,7 +22,7 @@ sequenceDiagram
 ```
 
 ## 2. Việc cần làm phía LMS
-1. **Tạo hai view** (mục 3).
+1. **Chạy `community/deploy/lms/community_views.sql`** bằng role sở hữu các bảng LMS: tạo hai view (mục 3).
 2. **Chạy `community/deploy/lms/community_export.sql`**: tạo bảng `sso_codes`, role `community_reader` và quyền đọc. Đặt mật khẩu cho role này riêng. Không sửa bảng nào đang có.
 3. **Thêm một trang** `GET /sso/authorize?state=…&challenge=…`:
    - Chưa đăng nhập LMS ⇒ đăng nhập rồi quay lại đúng trang này.
@@ -59,7 +59,19 @@ Không đưa email, số điện thoại, điểm hay bất cứ cột nào khá
 
 **Row Level Security:** view phải do role đọc được mọi dòng sở hữu và **không** bật `security_invoker`; nếu không, `community_reader` sẽ thấy view rỗng.
 
-Tôi chưa viết được SQL của hai view vì chưa có cấu trúc bảng. **Cần:** kết quả `pg_dump --schema-only` (không có dữ liệu), và ý nghĩa các giá trị trạng thái ghi danh.
+SQL của hai view đã viết theo cấu trúc bảng LMS ngày 2026-12-23 và đã chạy trên một bản dựng lại từ cấu trúc đó, không có dữ liệu thật. Cách lấy dữ liệu:
+- `role` và `is_active` từ `profiles`; đơn vị từ `profiles.organization_id`.
+- Ghi danh `active`, `completed` ⇒ còn hiệu lực. `withdrawn` hoặc trạng thái mới ⇒ chỉ đọc. Không dùng `due_at`.
+- `courses.instructor_id` ⇒ giảng viên của khóa, trừ khóa còn nháp.
+
+**Kiểm sau khi chạy** (hai cột phải bằng nhau):
+```sql
+SELECT (SELECT count(*) FROM public.profiles) AS lms, (SELECT count(*) FROM community_export.users) AS community;
+```
+
+**Cần người phụ trách LMS xác nhận:**
+- `profiles.is_active` có phải cách khóa tài khoản duy nhất không? Nếu LMS còn khóa bằng `auth.users.banned_until` thì view phải gộp thêm.
+- Người đã rút khỏi khóa được đọc tiếp cộng đồng khóa đó hay không xem được gì?
 
 ## 4. Ánh xạ trong Community
 - Người đang hoạt động ⇒ thành viên cộng đồng **chung**.

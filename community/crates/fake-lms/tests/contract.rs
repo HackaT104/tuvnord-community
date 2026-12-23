@@ -320,3 +320,69 @@ async fn page_rejects_injected_parameters() {
     let bad = get("/sso/authorize?state=%22%3E%3Cscript%3Ealert(1)%3C/script%3E&challenge=challenge-challenge").await.unwrap();
     assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
 }
+
+/// View dùng cho LMS thật (deploy/lms/community_views.sql) trên bản rút gọn của bốn bảng LMS, có bật RLS như bản thật.
+#[tokio::test]
+async fn views_for_the_real_lms_schema() {
+    let Some(t) = start().await else { return };
+    t.sql(
+        "DROP SCHEMA community_export CASCADE;
+         CREATE TYPE app_role AS ENUM ('super_admin','lms_admin','instructor','learner','org_manager');
+         CREATE TYPE course_status AS ENUM ('draft','published','unpublished','archived');
+         CREATE TYPE enrollment_status AS ENUM ('active','completed','withdrawn','moi');
+         CREATE TABLE organizations (id uuid PRIMARY KEY, name text NOT NULL);
+         CREATE TABLE profiles (id uuid PRIMARY KEY, email text NOT NULL, full_name text, role app_role NOT NULL, organization_id uuid, is_active boolean NOT NULL);
+         CREATE TABLE courses (id uuid PRIMARY KEY, title text NOT NULL, status course_status NOT NULL, instructor_id uuid);
+         CREATE TABLE enrollments (user_id uuid, course_id uuid, status enrollment_status NOT NULL, UNIQUE (user_id, course_id));
+         ALTER TABLE profiles ENABLE ROW LEVEL SECURITY; ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
+         ALTER TABLE courses ENABLE ROW LEVEL SECURITY; ALTER TABLE enrollments ENABLE ROW LEVEL SECURITY;",
+    )
+    .await;
+    t.sql(include_str!("../../../deploy/lms/community_views.sql"))
+        .await;
+    t.sql(include_str!("../../../deploy/lms/community_export.sql"))
+        .await;
+    let id = |n: u128| Uuid::from_u128(n);
+    t.sql(&format!(
+        "INSERT INTO organizations VALUES ('{org}', 'Đơn vị');
+         INSERT INTO profiles VALUES ('{hv}', 'a@x', 'Học viên', 'learner', '{org}', true), ('{gv}', 'b@x', 'Giảng viên', 'instructor', NULL, true),
+           ('{khoa}', 'c@x', NULL, 'learner', NULL, false);
+         INSERT INTO courses VALUES ('{c1}', 'Đang học', 'published', '{gv}'), ('{c2}', 'Đã xong', 'archived', NULL), ('{c3}', 'Đã rút', 'published', NULL),
+           ('{c4}', 'Trạng thái lạ', 'published', NULL), ('{c5}', 'Nháp', 'draft', '{gv}');
+         INSERT INTO enrollments VALUES ('{hv}', '{c1}', 'active'), ('{hv}', '{c2}', 'completed'), ('{hv}', '{c3}', 'withdrawn'), ('{hv}', '{c4}', 'moi'), ('{gv}', '{c1}', 'withdrawn');",
+        org = id(9), hv = id(1), gv = id(2), khoa = id(3), c1 = id(11), c2 = id(12), c3 = id(13), c4 = id(14), c5 = id(15)
+    ))
+    .await;
+    let courses = |i: lms_contract::LmsIdentity| -> Vec<(String, String, bool)> {
+        i.enrollments
+            .into_iter()
+            .map(|e| (e.course_name, e.role, e.active))
+            .collect()
+    };
+    let row = |n: &str, r: &str, a: bool| (n.to_string(), r.to_string(), a);
+    let hv = t.lms.introspect(id(1)).await.unwrap();
+    assert_eq!(
+        (hv.display_name.as_str(), hv.role.as_str(), hv.is_active),
+        ("Học viên", "learner", true)
+    );
+    assert_eq!(hv.organization.as_ref().unwrap().org_id, id(9).to_string());
+    assert_eq!(
+        courses(hv),
+        [
+            row("Đang học", "learner", true),
+            row("Đã xong", "learner", true),
+            row("Đã rút", "learner", false),
+            row("Trạng thái lạ", "learner", false)
+        ]
+    );
+    // Giảng viên từng ghi danh rồi rút vẫn là giảng viên; khóa nháp chưa có cộng đồng.
+    assert_eq!(
+        courses(t.lms.introspect(id(2)).await.unwrap()),
+        [row("Đang học", "instructor", true)]
+    );
+    assert!(!t.lms.introspect(id(3)).await.unwrap().is_active);
+    // Role đọc không chạm được bảng gốc (email).
+    let reader = PgPool::connect(&t.url).await.unwrap();
+    assert!(reader.execute("SELECT email FROM profiles").await.is_err());
+    reader.close().await;
+}
