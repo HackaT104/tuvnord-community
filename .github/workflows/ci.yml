@@ -11,6 +11,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Không cần thông tin gỡ lỗi trên CI: nó từng làm đầy đĩa của runner.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 defaults:
   run:
