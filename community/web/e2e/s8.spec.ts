@@ -137,10 +137,38 @@ test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi c
   await expect(page.locator("#sidebar").getByRole("link", { name: "Learning Portal" })).toBeVisible();
   const left = (name: string) => page.locator("#sidebar").getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3)!); return r.getBoundingClientRect().left; });
   expect(Math.abs(await left("Learning Portal") - await left("Tìm kiếm")), "chữ thẳng hàng với mục có biểu tượng").toBeLessThanOrEqual(1);
-  await page.route("**/auth/lms", (r) => r.fulfill({ body: "đã sang LMS" }));
-  await page.locator("#sidebar").getByRole("link", { name: "Learning Portal" }).click();
-  await expect(page).toHaveURL(/\/auth\/lms$/);
 });
+
+// LMS giả nhớ vị trí cuộn như ScrollRestoration của React Router: sessionStorage, khóa "default" khi tải trang từ ngoài vào.
+const LMS_HOME = `<!doctype html><meta name="viewport" content="width=device-width"><div style="height:6000px">Phần đầu</div><script>
+history.scrollRestoration = "manual";
+const K = "react-router-scroll-positions", saved = JSON.parse(sessionStorage.getItem(K) || "{}");
+if (typeof saved.default === "number") scrollTo(0, saved.default);
+addEventListener("pagehide", () => sessionStorage.setItem(K, JSON.stringify({ default: scrollY })));
+</script>`;
+for (const [vp, size] of VIEWPORTS) {
+  test(`Learning Portal luôn mở đầu trang chủ LMS (${vp})`, async ({ page, context }) => {
+    await page.setViewportSize(size);
+    await context.route("https://lms.test/**", (r) => r.fulfill({ contentType: "text/html", body: LMS_HOME }));
+    // Playwright không chặn được trang đích của một 303 giả nên chuyển bằng script; 303 thật có test ở API (security_s9).
+    await context.route("**/auth/lms", (r) => r.fulfill({ contentType: "text/html", body: '<script>location.replace("https://lms.test/")</script>' }));
+    await mockAll(page);
+    const y = () => page.evaluate(() => scrollY);
+    await page.goto("https://lms.test/");
+    await page.evaluate(() => scrollTo(0, 3000));
+    // Đối chứng: quay lại LMS trong cùng thẻ thì đúng là bị cuộn về chỗ cũ.
+    await page.goto("/");
+    await page.goto("https://lms.test/");
+    expect(await y()).toBe(3000);
+
+    await page.goto("/");
+    if (vp === "mobile") await page.getByRole("button", { name: "Cộng đồng" }).click();
+    const [lms] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Learning Portal" }).click()]);
+    await lms.waitForURL("https://lms.test/");
+    expect(await lms.evaluate(() => scrollY)).toBe(0);
+    await expect(page).toHaveURL(/127\.0\.0\.1:4173\/$/); // Community vẫn mở ở thẻ cũ
+  });
+}
 
 test("thanh kính: chữ đạt tương phản AA dù phía sau là ảnh, mảng xanh đậm hay nền đen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });

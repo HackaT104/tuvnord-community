@@ -131,6 +131,7 @@ function Areas({ id, className }: { id: string; className: (s: { isActive: boole
   );
 }
 
+/** "Learning Portal" mở thẻ mới: cùng thẻ thì LMS cuộn về vị trí cũ (ScrollRestoration nhớ trong sessionStorage của thẻ); noopener để thẻ mới không chép sessionStorage đó. */
 function MainNav({ unread }: { unread: number }) {
   const { pathname } = useLocation();
   const { inChat } = useWhere();
@@ -147,7 +148,7 @@ function MainNav({ unread }: { unread: number }) {
           {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
         </Link>
       ))}
-      <a href="/auth/lms" className="flex items-center px-2 text-[0.9375rem] font-medium text-muted hover:text-text xl:px-3 xl:text-base">Learning Portal</a>
+      <a href="/auth/lms" target="_blank" rel="noopener" className="flex items-center px-2 text-[0.9375rem] font-medium text-muted hover:text-text xl:px-3 xl:text-base">Learning Portal</a>
     </nav>
   );
 }
@@ -181,7 +182,7 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
         <NavLink to="/groups" className={menuCls}><Icon name="people" />Tất cả cộng đồng</NavLink>
         <NavLink to="/messages" className={menuCls}><Icon name="chat" />Tin nhắn{unread > 0 && <><Count n={unread} className="ml-auto" /><span className="sr-only"> tin chưa đọc</span></>}</NavLink>
         <NavLink to="/search" className={menuCls}><Icon name="search" />Tìm kiếm</NavLink>
-        <a href="/auth/lms" className={`${menuCls({ isActive: false })} pl-11`}>Learning Portal</a>
+        <a href="/auth/lms" target="_blank" rel="noopener" className={`${menuCls({ isActive: false })} pl-11`}>Learning Portal</a>
       </div>
       <p className="mx-3 mt-4 border-t border-border pt-4 pb-2 text-sm font-bold">Cộng đồng của tôi</p>
       {communities === null && <p className="px-3 text-sm">Đang tải…</p>}
