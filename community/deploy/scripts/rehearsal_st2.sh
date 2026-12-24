@@ -154,7 +154,7 @@ sha256sum /etc/community/*.env >"$W/etc-cu"
 docker exec community-db pg_dump -U postgres -Fc fake_lms >"$W/lms.dump" # LMS nằm ở nơi khác, không mất theo
 kill "$FAKE_PID"
 systemctl disable -q --now community-api community-scan community-backup.timer community-check.timer community-freshclam.timer
-rm -f /etc/systemd/system/community-*
+rm -rf /etc/systemd/system/community-*
 systemctl daemon-reload
 docker rm -f community-db >/dev/null
 docker volume rm community-pgdata >/dev/null
@@ -182,5 +182,6 @@ that "câu hỏi, chat, tệp giống hệt trước khi mất máy" diff "$W/tr
 if sha256sum --quiet -c "$W/etc-cu" >/dev/null 2>&1; then fail "mật khẩu phải được sinh mới"; else ok "mật khẩu database được sinh mới"; fi
 login "$W/jar"
 eq "$(status /api/me) $(status "/api/attachments/$GOOD") $(status "/api/attachments/$BAD")" "200 200 409" "đăng nhập, tệp sạch tải được, tệp bị chặn vẫn bị chặn"
+eq "$(cover) $(status "$C2")" "$C2 200" "ảnh bìa có lại từ bản sao lưu, không cần LMS"
 upload sach.pdf >"$W/id"
 that "trình quét chạy với mật khẩu mới" until_scan "$(cat "$W/id")" clean 120
