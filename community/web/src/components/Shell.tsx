@@ -56,13 +56,13 @@ function GlobalSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement
   const nav = useNavigate();
   const m = useMatch("/c/:id/*");
   return (
-    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-36 lg:block xl:w-52 2xl:w-60" onSubmit={(e) => {
+    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-32 lg:block xl:w-52 2xl:w-60" onSubmit={(e) => {
       e.preventDefault();
       const q = new FormData(e.currentTarget).get("q");
       if (typeof q === "string" && q.trim()) void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`);
     }}>
       <label htmlFor="g-search" className="sr-only">Tìm kiếm (phím tắt: /)</label>
-      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-full border border-border bg-white/60 py-2 pl-11 pr-10 hover:bg-white focus:bg-white text-sm placeholder:text-muted" />
+      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-full border border-border bg-white/60 py-2 pl-11 pr-3 xl:pr-10 hover:bg-white focus:bg-white text-sm placeholder:text-muted" />
       <Icon name="search" className="pointer-events-none absolute left-3.5 top-3 h-5 w-5 text-muted" />
       <kbd aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-soft px-2.5 font-sans text-xs leading-6 text-muted max-xl:hidden pointer-coarse:hidden">/</kbd>
     </form>
@@ -147,7 +147,7 @@ function MainNav({ unread }: { unread: number }) {
           {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
         </Link>
       ))}
-      <a href="/auth/lms" className="my-3 ml-1 flex items-center gap-2 rounded-full border border-border-strong px-3 text-[0.9375rem] font-medium hover:border-primary hover:text-primary xl:px-4 xl:text-base">Vào LMS<Icon name="arrow" className="h-5 w-5 max-xl:hidden" /></a>
+      <a href="/auth/lms" className="flex items-center px-2 text-[0.9375rem] font-medium text-muted hover:text-text xl:px-3 xl:text-base">Learning Portal</a>
     </nav>
   );
 }
@@ -181,7 +181,7 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
         <NavLink to="/groups" className={menuCls}><Icon name="people" />Tất cả cộng đồng</NavLink>
         <NavLink to="/messages" className={menuCls}><Icon name="chat" />Tin nhắn{unread > 0 && <><Count n={unread} className="ml-auto" /><span className="sr-only"> tin chưa đọc</span></>}</NavLink>
         <NavLink to="/search" className={menuCls}><Icon name="search" />Tìm kiếm</NavLink>
-        <a href="/auth/lms" className={menuCls({ isActive: false })}><Icon name="arrow" />Vào LMS</a>
+        <a href="/auth/lms" className={`${menuCls({ isActive: false })} pl-11`}>Learning Portal</a>
       </div>
       <p className="mx-3 mt-4 border-t border-border pt-4 pb-2 text-sm font-bold">Cộng đồng của tôi</p>
       {communities === null && <p className="px-3 text-sm">Đang tải…</p>}

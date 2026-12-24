@@ -148,8 +148,7 @@ eq "$(sso "$LMSPW")" "403 " "mặc định chưa mở cho ai"
 sed -i "s/^SSO_MODE=.*/SSO_MODE=pilot/; s/^SSO_PILOT_USERS=.*/SSO_PILOT_USERS=$(psqlc -d fake_lms -c "SELECT id FROM fake_lms.accounts WHERE login='hocvien2'")/" /etc/community/sso.env
 systemctl restart community-sso
 sleep 2
-eq "$(sso sai)" "401 " "chưa đăng nhập LMS thì không có mã"
-that "được chỉ tới trang đăng nhập LMS" grep -q "https://$L/login" "$W/out"
+eq "$(sso sai)" "303 https://$L/login" "chưa đăng nhập LMS thì được chuyển tới trang đăng nhập LMS, không có mã"
 eq "$(sso "$(awk '$1=="hocvien1" {print $2}' "$W/logins")")" "403 " "ngoài nhóm thử thì không vào được"
 R="$(sso "$LMSPW")"
 eq "${R%%\?*}" "303 $SITE/auth/callback" "đã đăng nhập LMS thì được chuyển thẳng vào Community"

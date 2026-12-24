@@ -257,6 +257,10 @@ fn page(st: StatusCode, title: &str, body: &str) -> Response {
         .into_response()
 }
 
+fn see_other(to: &str) -> Response {
+    (StatusCode::SEE_OTHER, [(header::LOCATION, to)]).into_response()
+}
+
 async fn authorize(s: &Sso, q: &Start, h: &HeaderMap) -> Response {
     let again = format!(r#"<a href="{}">Thử lại</a>"#, s.restart);
     if !token_ok(&q.state) || !token_ok(&q.challenge) {
@@ -290,17 +294,9 @@ async fn authorize(s: &Sso, q: &Start, h: &HeaderMap) -> Response {
             tracing::error!(error = %e, "không hỏi được LMS phiên này là ai");
             return busy(StatusCode::BAD_GATEWAY);
         }
-        Ok(Who::Anonymous) => {
-            return page(
-                StatusCode::UNAUTHORIZED,
-                "Đăng nhập LMS trước",
-                &format!(
-                    r#"<p>Cộng đồng dùng chung tài khoản LMS. Hãy đăng nhập LMS rồi quay lại trang này để vào tiếp.</p>
-<a class="p" href="{}" target="_blank" rel="noopener">Mở trang đăng nhập LMS</a><a href="{}">Tôi đã đăng nhập, vào Cộng đồng</a>"#,
-                    s.cfg.login_url, s.restart
-                ),
-            );
-        }
+        // Chưa có phiên LMS: sang thẳng trang đăng nhập LMS. LMS chưa biết đưa người dùng quay lại,
+        // nên đăng nhập xong họ mở lại Community và bấm Đăng nhập lần nữa.
+        Ok(Who::Anonymous) => return see_other(&s.cfg.login_url),
         Ok(Who::User(u)) => u,
     };
     if !s.cfg.mode.allows(user) {
@@ -311,14 +307,7 @@ async fn authorize(s: &Sso, q: &Start, h: &HeaderMap) -> Response {
         );
     }
     match s.issue(user, &q.challenge).await {
-        Ok(code) => (
-            StatusCode::SEE_OTHER,
-            [(
-                header::LOCATION,
-                format!("{}?code={code}&state={}", s.cfg.callback, q.state),
-            )],
-        )
-            .into_response(),
+        Ok(code) => see_other(&format!("{}?code={code}&state={}", s.cfg.callback, q.state)),
         Err(e) => {
             tracing::error!(error = %e, "không ghi được mã đăng nhập");
             busy(StatusCode::SERVICE_UNAVAILABLE)

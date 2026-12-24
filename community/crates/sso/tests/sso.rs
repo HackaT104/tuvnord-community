@@ -176,10 +176,10 @@ async fn no_session_is_sent_to_the_lms_login_page() {
         Some("lms_session=sai"),
         Some("lms_session2=x"),
     ] {
-        let (st, _, b) = go(&app, c, &[]).await;
-        assert_eq!(st, StatusCode::UNAUTHORIZED, "{c:?}");
-        assert!(b.contains(r#"href="https://lms.test/login""#), "{b}");
-        assert!(b.contains(r#"href="https://c.test/auth/login""#), "{b}");
+        let (st, h, _) = go(&app, c, &[]).await;
+        assert_eq!(st, StatusCode::SEE_OTHER, "{c:?}");
+        assert_eq!(h[header::LOCATION], "https://lms.test/login", "{c:?}");
+        assert_eq!(h[header::CACHE_CONTROL], "no-store");
     }
     assert_eq!(t.codes().await, 0);
 }
@@ -274,7 +274,7 @@ async fn lms_trouble_never_lets_anyone_in() {
 async fn null_user_means_not_signed_in() {
     let Some(t) = start().await else { return };
     for (body, want) in [
-        (r#"{"user":null}"#, StatusCode::UNAUTHORIZED),
+        (r#"{"user":null}"#, StatusCode::SEE_OTHER),
         // Sai cấu trúc vẫn là lỗi, không được hiểu là chưa đăng nhập.
         ("{}", StatusCode::BAD_GATEWAY),
         (r#"{"user":{}}"#, StatusCode::BAD_GATEWAY),

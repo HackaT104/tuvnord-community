@@ -117,16 +117,29 @@ test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi c
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Chính" });
     await expect(nav.getByText("99+")).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Vào LMS" })).toHaveAttribute("href", "/auth/lms");
+    await expect(nav.getByRole("link", { name: "Learning Portal" })).toHaveAttribute("href", "/auth/lms");
     const m = await page.evaluate(() => { const h = document.querySelector("header")!; return [h.scrollWidth - h.clientWidth, h.offsetHeight]; });
     expect(m[0], `tràn ở ${width}`).toBeLessThanOrEqual(0);
     expect(m[1], `xuống dòng ở ${width}`).toBeLessThanOrEqual(70);
     const [a, b] = [await nav.boundingBox(), await page.getByRole("search", { name: "Tìm nhanh" }).boundingBox()];
     expect(a!.x + a!.width, `đè lên ô tìm kiếm ở ${width}`).toBeLessThanOrEqual(b!.x);
+    // Chữ không tràn khỏi khung menu, và Tab từ "Tin nhắn" tới được mục này với khung focus nhìn thấy.
+    expect(await nav.evaluate((e) => e.scrollWidth - e.clientWidth), `menu tràn ở ${width}`).toBeLessThanOrEqual(0);
+    const lms = nav.getByRole("link", { name: "Learning Portal" });
+    expect((await lms.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; })), `chữ xuống dòng ở ${width}`).toBeLessThan(30);
+    await nav.getByRole("link", { name: /Tin nhắn/ }).focus();
+    await page.keyboard.press("Tab");
+    await expect(lms).toBeFocused();
+    expect(await lms.evaluate((e) => { const c = getComputedStyle(e); return `${c.outlineStyle} ${c.outlineWidth}`; })).toBe("solid 2px");
   }
   await page.setViewportSize({ width: 375, height: 700 });
   await page.getByRole("button", { name: "Cộng đồng" }).click();
-  await expect(page.locator("#sidebar").getByRole("link", { name: "Vào LMS" })).toBeVisible();
+  await expect(page.locator("#sidebar").getByRole("link", { name: "Learning Portal" })).toBeVisible();
+  const left = (name: string) => page.locator("#sidebar").getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3)!); return r.getBoundingClientRect().left; });
+  expect(Math.abs(await left("Learning Portal") - await left("Tìm kiếm")), "chữ thẳng hàng với mục có biểu tượng").toBeLessThanOrEqual(1);
+  await page.route("**/auth/lms", (r) => r.fulfill({ body: "đã sang LMS" }));
+  await page.locator("#sidebar").getByRole("link", { name: "Learning Portal" }).click();
+  await expect(page).toHaveURL(/\/auth\/lms$/);
 });
 
 test("thanh kính: chữ đạt tương phản AA dù phía sau là ảnh, mảng xanh đậm hay nền đen", async ({ page }) => {

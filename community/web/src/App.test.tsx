@@ -25,7 +25,7 @@ describe("App", () => {
     mockFetch(200, { id: "1", display_name: "Nguyễn Thị Ánh", role: "learner" });
     render(<App />);
     expect(await screen.findByLabelText("Tài khoản")).toHaveTextContent("Nguyễn Thị Ánh");
-    expect(screen.getByRole("link", { name: "Vào LMS" })).toHaveAttribute("href", "/auth/lms");
+    expect(screen.getByRole("link", { name: "Learning Portal" })).toHaveAttribute("href", "/auth/lms");
     expect(screen.getByRole("link", { name: "TUV NORD Learning Community" })).toHaveAttribute("href", "/");
   });
   it("liệt kê cộng đồng của tôi với vai trò và trạng thái chỉ đọc", async () => {
