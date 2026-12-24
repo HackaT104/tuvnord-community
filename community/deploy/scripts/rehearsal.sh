@@ -203,6 +203,7 @@ eq "$(status /api/me)" 200 "phiên đăng nhập còn nguyên"
 sleep 2
 R="$(sso "$LMSPW")"
 eq "$(avatar "$LMSPW" | tail -c 3) ${R%% *}" "503 303" "chưa cấp quyền: ảnh báo 503, đăng nhập vẫn chạy"
+curl -sf -b "$W/sso" -c "$W/sso" -o /dev/null "${R#303 }"
 "$CUR/enable-avatar.sh"
 "$CUR/enable-avatar.sh"
 sleep 2
