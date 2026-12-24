@@ -119,6 +119,8 @@ C="$(api GET /api/communities | jq -r '[.. | objects | select(.kind? == "course"
 ask() { api POST "/api/communities/$C/questions" -H 'Content-Type: application/json' -d "{\"title\":\"$1\",\"body_md\":\"Nội dung thử của bài diễn tập\"}" >/dev/null; }
 titles() { psqlc -d community -c "SELECT title FROM questions ORDER BY created_at" | paste -sd'|'; }
 ask "Câu hỏi trước khi sao lưu"
+CAT="$(api GET "/api/communities/$C/categories" | jq -r '.[] | select(.posting == "everyone") | .id' | head -1)"
+eq "$(api POST "/api/categories/$CAT/topics" -H 'Content-Type: application/json' -d '{"title":"Thảo luận đầu tiên","body_md":"Chưa ai tạo chuyên mục nào"}' | jq -r .title)" "Thảo luận đầu tiên" "học viên mở được thảo luận ngay sau khi cài"
 printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d >"$W/a.png"
 FILE="$(api POST "/api/communities/$C/attachments?name=anh.png" -H 'Content-Type: image/png' --data-binary "@$W/a.png" | jq -r .id)"
 eq "$(status "/api/attachments/$FILE")" 200 "tải tệp lên và tải về"

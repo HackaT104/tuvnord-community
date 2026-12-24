@@ -273,7 +273,8 @@ async fn categories_admin_only_two_levels() {
         "cha thuộc community khác"
     );
     let (st, l) = call(&w.e.app, "GET", &url, Some(&w.a), None, None).await;
-    assert_eq!((st, l.as_array().unwrap().len()), (StatusCode::OK, 5));
+    // 5 vừa tạo và chuyên mục mặc định.
+    assert_eq!((st, l.as_array().unwrap().len()), (StatusCode::OK, 6));
     assert_eq!(
         call(&w.e.app, "GET", &url, Some(&w.out), None, None)
             .await
@@ -1194,4 +1195,42 @@ async fn cross_community_is_404_for_every_forum_verb() {
         0
     );
     assert_eq!(count(&w, "SELECT count(*) FROM modlog").await, 0);
+}
+
+/// Cộng đồng do đồng bộ LMS tự tạo: thành viên thường mở được thảo luận ngay, không cần quản trị viên làm gì trước.
+#[tokio::test]
+async fn communities_created_from_lms_have_a_default_category() {
+    let Some(e) = setup().await else {
+        eprintln!("SKIPPED s4 tests: env not set");
+        return;
+    };
+    let mut who = ident(true);
+    who.enrollments = vec![community_api::lms::Enrollment {
+        course_id: "k-1".into(),
+        course_name: "ISO 27001".into(),
+        role: "learner".into(),
+        active: true,
+    }];
+    for _ in 0..2 {
+        services::community::sync_user(&e.db, &who).await.unwrap();
+    }
+    let ids: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, kind FROM communities")
+        .fetch_all(&e.seeder)
+        .await
+        .unwrap();
+    assert_eq!(ids.len(), 2, "cộng đồng chung và khóa học");
+    for (c, kind) in ids {
+        // Đăng nhập là đã vào cộng đồng chung.
+        let m = [(c, "member", "full")];
+        let p = person(&e, "An", if kind == "global" { &[] } else { &m }).await;
+        let url = format!("/api/communities/{c}/categories");
+        let (st, v) = call(&e.app, "GET", &url, Some(&p), None, None).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(v[0]["name"], "Thảo luận chung");
+        let url = format!("/api/categories/{}/topics", uid(&v[0]));
+        let body = json!({"title": "Chủ đề đầu tiên", "body_md": "Xin chào"});
+        let (st, v) = call(&e.app, "POST", &url, Some(&p), Some(body), None).await;
+        assert_eq!(st, StatusCode::CREATED, "{v}");
+    }
 }

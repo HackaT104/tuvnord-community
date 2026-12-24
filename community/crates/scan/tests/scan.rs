@@ -250,7 +250,8 @@ async fn freshclam_lock_is_respected_and_old_signatures_are_reported() {
         ("pending".into(), 0),
         "không tính là lần hỏng"
     );
-    drop(held);
+    // unlock chứ không chỉ đóng: tiến trình con do test khác vừa fork có thể còn giữ bản sao của tệp khóa.
+    held.unlock().unwrap();
     assert_eq!(t.run(&c).await.unwrap().clean, 1);
 
     assert!(!check_db_age(&c), "không có daily");

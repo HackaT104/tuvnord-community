@@ -11,7 +11,6 @@ INSERT INTO memberships(community_id,user_id,role,source) VALUES
  ('00000000-0000-7000-8000-00000000ca01','00000000-0000-7000-8000-0000000000a2','moderator','manual'),
  ('00000000-0000-7000-8000-00000000cb01','00000000-0000-7000-8000-0000000000a3','member','manual');
 INSERT INTO tags(id,community_id,slug,name) VALUES ('00000000-0000-7000-8000-0000000000e1','00000000-0000-7000-8000-00000000ca01','iso27001','ISO 27001');
-INSERT INTO categories(id,community_id,slug,name,posting) VALUES ('00000000-0000-7000-8000-0000000000c1','00000000-0000-7000-8000-00000000ca01','chung','Thảo luận chung','everyone');
 -- Câu hỏi bí mật của community B (Lan không được thấy).
 INSERT INTO questions(id,community_id,author_id,title,body_md,body_html) VALUES
  ('00000000-0000-7000-8000-0000000000b9','00000000-0000-7000-8000-00000000cb01','00000000-0000-7000-8000-0000000000a3','Tài liệu mật của khóa B','Nội dung bí mật khóa B','<p>Nội dung bí mật khóa B</p>');

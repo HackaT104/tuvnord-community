@@ -162,3 +162,6 @@ Một hàng mỗi tệp; nội dung tệp nằm trên đĩa. `target_kind`/`targ
 
 ## Bổ sung migration 0016
 `lms_avatars(lms_user_id, avatar)`: ảnh người dùng chọn ở LMS khi chưa có tài khoản Community (ADR-028). Trigger `users_take_lms_avatar` chuyển sang `users.avatar` lúc tài khoản được tạo và xóa dòng tạm, nên mỗi người chỉ có một nơi lưu. Role ứng dụng không đọc được bảng này; `community_avatar` chỉ gọi được `lms_avatar_get`, `lms_avatar_set`. Chỉ thêm, không sửa cột cũ, nên bản trước 0016 vẫn chạy. Dữ liệu cá nhân mới: id LMS và một số từ 1 đến 24, giữ tới khi người đó vào Community hoặc bỏ ảnh.
+
+## Bổ sung migration 0017
+Mỗi cộng đồng có sẵn chuyên mục "Thảo luận chung" (`thao-luan-chung`, mọi thành viên đăng được), do trigger `communities_default_category` tạo, giống kênh "Chung" của chat. Cộng đồng có từ trước được thêm nếu chưa có chuyên mục nào mọi thành viên đăng được. Chưa có giao diện quản lý chuyên mục; API tạo (chỉ quản trị viên) đã có.
