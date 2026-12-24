@@ -99,3 +99,33 @@ SELECT (SELECT count(*) FROM public.profiles) AS lms, (SELECT count(*) FROM comm
 - LMS xóa hoặc đổi bảng mà view đang dùng sẽ bị PostgreSQL chặn; phải sửa view trước.
 
 Cấu hình phía Community: `LMS_DATABASE_URL` (tới máy khác thì bắt buộc `sslmode=verify-full`), `LMS_AUTHORIZE_URL`.
+
+## 7. Bàn giao cho người giữ mã LMS (đợt mở thử)
+Ba việc trong mã LMS, không sửa bảng nào đang có:
+
+**1. Cấu hình**, mặc định tắt. Phát hành LMS với `off` trước, bật sau.
+
+| Biến | Giá trị |
+|---|---|
+| `COMMUNITY_MODE` | `off` (mặc định), `pilot`, `all`. Giá trị lạ ⇒ coi như `off` |
+| `COMMUNITY_PILOT_USERS` | danh sách `profiles.id` được thử, cách nhau bằng dấu phẩy |
+| `COMMUNITY_CALLBACK_URL` | `https://community.tuvnordvn.com/auth/callback` |
+
+**2. `GET /sso/authorize`** theo mục 2. Kiểm theo đúng thứ tự: `state`/`challenge` hợp lệ → đã đăng nhập → tài khoản còn hoạt động → được mở theo `COMMUNITY_MODE`. Người chưa được mở nhận trang thông báo, **không** sinh mã. Phản hồi có `Cache-Control: no-store` và `Referrer-Policy: no-referrer`.
+```sql
+DELETE FROM community_export.sso_codes WHERE expires_at < now();
+-- $1 = SHA-256 (32 byte) của mã ngẫu nhiên, $2 = profiles.id của người đang đăng nhập, $3 = challenge nguyên văn
+INSERT INTO community_export.sso_codes(code_hash, lms_user_id, challenge) VALUES ($1, $2, $3);
+```
+Role mà LMS dùng để kết nối cần `USAGE` trên schema và `INSERT, DELETE, SELECT` trên bảng này nếu nó không phải chủ sở hữu.
+
+**3. Mục "Cộng đồng" trên menu**, trỏ tới `https://community.tuvnordvn.com/auth/login`, chỉ hiện với người được mở. Ẩn menu không thay cho việc kiểm ở `/sso/authorize`.
+
+**Nghiệm thu** trên máy phát triển:
+- [ ] `off`: không có menu; `/sso/authorize` không sinh mã.
+- [ ] `pilot`: người trong danh sách vào được Community; người ngoài danh sách không vào được kể cả khi gõ thẳng địa chỉ.
+- [ ] Chưa đăng nhập LMS ⇒ đăng nhập xong quay lại đúng `/sso/authorize` với `state`, `challenge` ban đầu.
+- [ ] Tài khoản bị khóa ⇒ không sinh mã.
+- [ ] `state` hoặc `challenge` thiếu, ngắn hơn 16 ký tự, có ký tự lạ ⇒ 400.
+- [ ] Thêm tham số địa chỉ lạ vào đường dẫn ⇒ vẫn chuyển về đúng địa chỉ trong cấu hình.
+- [ ] Mã không xuất hiện trong log của LMS và Caddy.

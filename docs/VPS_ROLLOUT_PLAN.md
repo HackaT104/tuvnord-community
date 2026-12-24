@@ -1,6 +1,6 @@
 # Kế hoạch lắp Community vào VPS của LMS
 
-**Trạng thái:** chờ duyệt. Chưa chạm VPS, DNS, Caddy hay LMS. Thay ST3–ST6 của `PHASE5_STAGING_PLAN.md` (ADR-026).
+**Trạng thái:** đã duyệt 2026-12-24: giữ 4 GB, mở thử cho nhóm nhỏ. Đang ở V0. Chưa chạm VPS, DNS, Caddy hay LMS. Thay ST3–ST6 của `PHASE5_STAGING_PLAN.md` (ADR-026).
 
 ## 1. Sau khi xong, người dùng thấy gì
 Đăng nhập LMS, bấm "Cộng đồng" trên menu là vào thẳng, không đăng nhập lại. Khóa học và vai trò lấy từ LMS. Trên thanh của Community có đường về LMS.
@@ -16,7 +16,7 @@ Trình duyệt ─443─> Caddy ─┬─ lms.tuvnordvn.com ──────�
 |---|---|---|---|
 | V0 | Chạy `preflight.sh` (chỉ đọc), gửi kết quả | Bạn | không |
 | V1 | Sửa các mục CHẶN; chụp snapshot VPS; có bản sao lưu LMS mới và **thử khôi phục được** | Bạn, theo hướng dẫn | không |
-| V2 | Viết trang `/sso/authorize`, mục menu và cờ nhóm thử trong mã LMS; thử với bản LMS chạy ở máy phát triển | Tôi nếu có mã nguồn, hoặc người phụ trách LMS | chưa |
+| V2 | Viết trang `/sso/authorize`, mục menu và cờ nhóm thử trong mã LMS; thử với bản LMS chạy ở máy phát triển | Tôi nếu có mã nguồn, hoặc người phụ trách LMS (`LMS_INTEGRATION.md` mục 7) | chưa |
 | V3 | Chạy hai file SQL tạo `community_export` trên database LMS; phát hành LMS bản mới, cờ đang tắt | Bạn | thêm schema mới, không sửa bảng cũ; LMS khởi động lại một lần |
 | V4 | Thêm DNS; `install.sh`, `deploy.sh`, cuối cùng mới `--with-caddy` | Bạn, theo hướng dẫn | Caddy nạp lại cấu hình, không ngắt |
 | **🛑** | Báo cáo, duyệt mở nhóm thử | | |
@@ -33,7 +33,7 @@ Cài ngoài giờ học (V3, V4). Không build trên VPS: gói phát hành do CI
 | LMS | thời gian phản hồi tăng quá 20% so với tuần trước khi cài, hoặc có lỗi 5xx mới |
 | Tiến trình bị dừng vì hết RAM | bất kỳ tiến trình nào ngoài `clamscan` |
 
-RAM là ràng buộc chính: máy 4 GB, lúc quét PDF ước tính còn khoảng 0,7 GB. Nâng lên 8 GB trước V4 là cách chắc nhất. Giữ 4 GB thì vẫn thử được với nhóm nhỏ.
+RAM là ràng buộc chính: máy 4 GB, lúc quét PDF ước tính còn khoảng 0,7 GB. Chủ dự án chọn giữ 4 GB cho đợt thử; xem lại trước V6 theo số đo.
 
 ## 4. Gỡ ra
 - **Tắt nhanh, dưới 1 phút:** tắt cờ menu ở LMS, `systemctl stop community-api community-scan`. LMS không phụ thuộc gì vào Community.
