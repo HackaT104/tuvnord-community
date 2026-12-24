@@ -37,6 +37,10 @@ async fn start() -> Option<T> {
         std::env::var("TEST_ADMIN_URL"),
         std::env::var("TEST_HOST_PORT"),
     ) else {
+        assert!(
+            std::env::var("CI").is_err(),
+            "CI phải có TEST_ADMIN_URL và TEST_HOST_PORT"
+        );
         eprintln!("SKIPPED sso tests: env not set");
         return None;
     };
@@ -85,7 +89,7 @@ impl T {
         }
     }
     fn app(&self, mode: Mode) -> Router {
-        router(Sso::new(self.cfg(mode, &self.me, "/id")).unwrap())
+        router(Sso::new(self.cfg(mode, &self.me, "/user/profile/id")).unwrap())
     }
     fn session(&self, login: &str) -> String {
         let p = &self.accounts.iter().find(|a| a.0 == login).unwrap().1;
@@ -262,6 +266,34 @@ async fn lms_trouble_never_lets_anyone_in() {
         go(&app, Some("lms_session=x"), &[]).await.0,
         StatusCode::BAD_GATEWAY
     );
+    assert_eq!(t.codes().await, 0);
+}
+
+/// Trường hợp do phiên cài đặt trên VPS báo về; thân phản hồi đầu tiên là của LMS thật.
+#[tokio::test]
+async fn null_user_means_not_signed_in() {
+    let Some(t) = start().await else { return };
+    for (body, want) in [
+        (r#"{"user":null}"#, StatusCode::UNAUTHORIZED),
+        // Sai cấu trúc vẫn là lỗi, không được hiểu là chưa đăng nhập.
+        ("{}", StatusCode::BAD_GATEWAY),
+        (r#"{"user":{}}"#, StatusCode::BAD_GATEWAY),
+        (r#"{"user":{"profile":null}}"#, StatusCode::BAD_GATEWAY),
+        (
+            r#"{"user":{"id":"abc","profile":{"id":"abc"}}}"#,
+            StatusCode::BAD_GATEWAY,
+        ),
+    ] {
+        let me = serve(Router::new().route("/api/v1/me", get(async move || body))).await;
+        for pointer in ["/user/id", "/user/profile/id"] {
+            let app = router(Sso::new(t.cfg(Mode::All, &me, pointer)).unwrap());
+            assert_eq!(
+                go(&app, Some("lms_session=x"), &[]).await.0,
+                want,
+                "{pointer} {body}"
+            );
+        }
+    }
     assert_eq!(t.codes().await, 0);
 }
 

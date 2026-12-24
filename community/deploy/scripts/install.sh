@@ -94,7 +94,7 @@ if [ -n "${SSO_DATABASE_URL:-}" ] && [ ! -s "$ETC/sso.env" ]; then
   cat >"$ETC/sso.env.new" <<ENV
 SSO_DATABASE_URL=$SSO_DATABASE_URL
 LMS_ME_URL=${LMS_ME_URL:-http://127.0.0.1:8080/api/v1/me}
-LMS_ME_ID_POINTER=${LMS_ME_ID_POINTER:-/id}
+LMS_ME_ID_POINTER=${LMS_ME_ID_POINTER:-/user/profile/id}
 LMS_COOKIE=${LMS_COOKIE:-lms_session}
 LMS_LOGIN_URL=${LMS_LOGIN_URL:-${AUTHORIZE%/sso/authorize}/login}
 COMMUNITY_CALLBACK_URL=https://$DOMAIN/auth/callback

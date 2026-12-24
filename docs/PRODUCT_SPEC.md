@@ -77,7 +77,7 @@ community.tuvnordvn.com
 
 | Hạng mục | Yêu cầu | Nguồn / trạng thái |
 |---|---|---|
-| Tài nguyên | `community-api` ≤512 MB RAM, ≤1.5 vCPU; `community-db` ≤768 MB; LMS giữ ≥1.5 GiB RAM | Phase 0 §16, **Proposed** |
+| Tài nguyên | `community-api` ≤512 MB RAM, ≤1.5 vCPU; `community-db` ≤512 MB; LMS giữ ≥1.5 GiB RAM | Phase 0 §16, **Proposed** |
 | Quy mô mục tiêu | 100–300 online thoải mái; 500 cần đo; 1.000 cần RAM ≥8 GiB | Phase 0 §16 (**ước tính, chưa benchmark**) |
 | Bảo mật | Session HttpOnly/Secure/SameSite=Lax; CSRF; CSP chặt (không `unsafe-inline`); sanitize server-side; rate limit; origin riêng | Học từ Answer (Runtime-verified: CSP lỏng, thiếu rate limit) |
 | Quyền riêng tư | Không tải avatar từ dịch vụ ngoài (gravatar); không nhúng tài nguyên bên thứ ba | Answer: gravatar rò IP (Runtime-verified) |

@@ -18,7 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .idle_timeout(Duration::from_secs(60))
             .connect_lazy(&var("SSO_DATABASE_URL")?)?,
         me_url: or("LMS_ME_URL", "http://127.0.0.1:8080/api/v1/me"),
-        me_id: or("LMS_ME_ID_POINTER", "/id"),
+        me_id: or("LMS_ME_ID_POINTER", "/user/profile/id"),
         cookie: or("LMS_COOKIE", "lms_session"),
         login_url: var("LMS_LOGIN_URL")?,
         callback: var("COMMUNITY_CALLBACK_URL")?,

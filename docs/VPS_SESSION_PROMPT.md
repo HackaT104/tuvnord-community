@@ -20,11 +20,15 @@ Repo: `HackaT104/tuvnord-community` (riêng tư). Gói cài `community-<phiên b
 - Ghi lại mốc của LMS theo quy tắc 6, RAM trống, `sudo cp -a /etc/caddy/Caddyfile ~/Caddyfile.goc`.
 - Xem site LMS trong Caddyfile có cấu trúc gì; LMS nghe ở cổng nào (dự kiến `127.0.0.1:8080`).
 - Tên database LMS và role sở hữu các bảng `public.profiles`, `organizations`, `enrollments`, `courses`; có đủ các cột mà `community_views.sql` dùng không.
-- `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me` không kèm cookie: phải là 401 hoặc 403. **Nếu là 200 thì dừng.**
+- `curl -s -w ' %{http_code}' http://127.0.0.1:8080/api/v1/me` không kèm cookie: đạt khi trả đúng `{"user":null} 200` (đã xác nhận 24/12), hoặc 401/403. **Có dữ liệu người dùng thì dừng.**
 - Địa chỉ trang đăng nhập LMS (dự kiến `https://lms.tuvnordvn.com/login`).
-- Vị trí id người dùng trong JSON của `/api/v1/me`: nhờ tôi đăng nhập LMS bằng tài khoản của tôi, mở F12 → Network → `me`, và gửi **tên các trường, không gửi giá trị**. Không tự tạo hay lấy phiên của ai. Id này phải là `profiles.id`.
+- Vị trí id người dùng trong `/api/v1/me`: **đã chốt** `/user/profile/id` (id của `profiles`). Không cần hỏi lại, không tự tạo hay lấy phiên của ai.
 
 **DỪNG. Báo kết quả.** Mục CHẶN về sao lưu LMS: không tự sửa. Báo cho tôi, đề nghị tôi chụp snapshot VPS, và chỉ đi tiếp khi tôi xác nhận đã có snapshot hoặc bản sao lưu LMS mới.
+
+**Đã kiểm ở lần chạy trước (24/12), chỉ cần xác nhận không đổi:** database LMS tên `postgres`, role `postgres` sở hữu 4 bảng và không phải superuser; đủ cột; chưa có `community_export`; site LMS chỉ có một `reverse_proxy` tới `127.0.0.1:8080` và phần log.
+
+**Thiếu cron:** được cài tiếp (Bước 1–6) nếu có bản sao lưu database LMS trong 48 giờ đã đọc thử trọn tệp **và** tôi xác nhận có snapshot. `preflight.sh` báo LƯU Ý cho mục này. Không tự cài gói cron. Không mở cho ai ngoài tôi khi LMS chưa có lịch sao lưu hằng đêm.
 
 ## Bước 1 — DNS (tôi làm)
 Đưa tôi bản ghi cần thêm: `community.tuvnordvn.com`, loại A, trỏ về IP của VPS. Chờ tới khi `getent ahostsv4 community.tuvnordvn.com` ra đúng IP.
@@ -47,12 +51,15 @@ export NEEDRESTART_SUSPEND=1
 # LMS_DATABASE_URL, SSO_DATABASE_URL đặt trong môi trường, không gõ thẳng vào lệnh để khỏi nằm trong lịch sử:
 #   postgres://community_reader:<mật khẩu>@127.0.0.1:5432/<database LMS>
 #   postgres://community_sso:<mật khẩu>@127.0.0.1:5432/<database LMS>
-# Khác mặc định thì đặt thêm: LMS_ME_URL, LMS_ME_ID_POINTER (ví dụ /user/id), LMS_LOGIN_URL, LMS_COOKIE.
+export LMS_ME_ID_POINTER=/user/profile/id
+# Mặc định đã đúng với LMS này, chỉ đặt khi khác: LMS_ME_URL, LMS_LOGIN_URL, LMS_COOKIE.
 sudo --preserve-env=NEEDRESTART_SUSPEND,LMS_DATABASE_URL,SSO_DATABASE_URL,LMS_ME_URL,LMS_ME_ID_POINTER,LMS_LOGIN_URL,LMS_COOKIE \
   deploy/scripts/install.sh --domain community.tuvnordvn.com --lms-authorize-url https://lms.tuvnordvn.com/sso/authorize
 sudo deploy/scripts/deploy.sh <đường dẫn đầy đủ tới community-….tar.gz>
 ```
 **Không** dùng `--with-caddy` ở bước này. Kiểm: `community-api`, `community-scan`, `community-sso` đều active; `curl 127.0.0.1:8090/readyz` và `127.0.0.1:8093/healthz` trả 200; các cổng 5433, 8090, 8092, 8093 chỉ nghe `127.0.0.1`; RAM khả dụng trên 500 MB kể cả lúc `community-freshclam` chạy.
+
+Trần RAM: API 512, database 512, cầu đăng nhập 64, quét hoặc cập nhật mẫu virus 1.300 MB (hai việc này dùng chung khóa nên không chạy cùng lúc). Cùng chạm trần thì còn khoảng 620 MB trên 3.011 MB khả dụng lúc trước khi cài. Đỉnh quét đo được trên máy CI là 1.035 MB. Đo lại khi đang quét; dưới 500 MB thì `systemctl stop community-scan` (PDF mới bị khóa, phần còn lại vẫn chạy) và báo tôi.
 
 ## Bước 5 — Caddy (chờ "đồng ý")
 Cho tôi xem trước `diff` của Caddyfile, rồi:

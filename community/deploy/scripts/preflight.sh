@@ -39,10 +39,10 @@ if dpkg-query -W -f='${Status}' clamav-daemon 2>/dev/null | grep -q 'install ok'
 
 if getent ahosts "$DOMAIN" >/dev/null; then ok "$DOMAIN đã có DNS"; else warn "$DOMAIN chưa có DNS"; fi
 
-# Không cài thêm gì lên máy khi LMS chưa có bản sao lưu mới.
+# Không cài thêm gì lên máy khi LMS chưa có bản sao lưu mới. Có bản mới rồi thì thiếu lịch sao lưu hằng đêm chỉ là lưu ý.
 NEW=$(find /var/backups/lms -type f -name 'db-*' -size +0 -mtime -2 2>/dev/null | head -1)
 if [ -n "$NEW" ]; then ok "LMS có bản sao lưu database trong 48 giờ"; else bad "không thấy bản sao lưu database LMS nào trong 48 giờ ở /var/backups/lms"; fi
-if systemctl is-active --quiet cron; then ok "cron đang chạy"; else bad "cron không chạy: sao lưu hằng đêm của LMS không hoạt động"; fi
+if systemctl is-active --quiet cron; then ok "cron đang chạy"; else warn "cron không chạy: LMS KHÔNG được sao lưu hằng đêm. Phải có lịch sao lưu trước khi mở cho nhóm thử"; fi
 
 echo
 if [ "$BAD" -gt 0 ]; then echo "Còn $BAD mục CHẶN. Chưa nên cài."; exit 1; fi

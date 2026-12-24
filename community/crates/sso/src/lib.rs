@@ -62,7 +62,7 @@ pub struct Config {
     pub pool: PgPool,
     /// `http://127.0.0.1:8080/api/v1/me`
     pub me_url: String,
-    /// Vị trí id người dùng trong JSON trả về (RFC 6901), ví dụ `/id` hoặc `/user/id`.
+    /// Vị trí id người dùng trong JSON trả về (RFC 6901), LMS hiện tại: `/user/profile/id`.
     pub me_id: String,
     pub cookie: String,
     pub login_url: String,
@@ -136,6 +136,14 @@ impl Sso {
         }
         let v: serde_json::Value =
             serde_json::from_slice(&body).map_err(|_| "LMS không trả JSON")?;
+        // LMS thật trả 200 {"user":null} khi chưa đăng nhập hoặc phiên hết hiệu lực.
+        // Chỉ xét trường ngoài cùng: {"user":{"profile":null}} vẫn là lỗi.
+        if self.cfg.me_id[1..]
+            .split_once('/')
+            .is_some_and(|(top, _)| v.pointer(&format!("/{top}")).is_some_and(|x| x.is_null()))
+        {
+            return Ok(Who::Anonymous);
+        }
         v.pointer(&self.cfg.me_id)
             .and_then(|x| x.as_str())
             .and_then(|x| x.parse().ok())

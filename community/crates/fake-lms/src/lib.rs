@@ -202,7 +202,7 @@ pub fn router(lms: FakeLms) -> Router {
         .with_state(Arc::new(lms))
 }
 
-/// Như `/api/v1/me` của LMS thật. Cookie phiên của LMS giả chính là mật khẩu tài khoản thử.
+/// Như `/api/v1/me` của LMS thật (kiểm trên máy thật 2026-12-24): chưa đăng nhập thì 200 `{"user":null}`, không phải 401. Cookie phiên của LMS giả chính là mật khẩu tài khoản thử.
 async fn me(State(s): State<Arc<FakeLms>>, h: axum::http::HeaderMap) -> Response {
     let token = h
         .get(header::COOKIE)
@@ -218,10 +218,14 @@ async fn me(State(s): State<Arc<FakeLms>>, h: axum::http::HeaderMap) -> Response
     {
         Ok(Some(id)) => (
             [(header::CONTENT_TYPE, "application/json")],
-            format!(r#"{{"id":"{id}"}}"#),
+            format!(r#"{{"user":{{"id":"{id}","profile":{{"id":"{id}"}}}}}}"#),
         )
             .into_response(),
-        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
+        Ok(None) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"user":null}"#,
+        )
+            .into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

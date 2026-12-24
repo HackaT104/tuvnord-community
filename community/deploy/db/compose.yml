@@ -14,10 +14,10 @@ services:
     secrets: [superuser]
     command: >-
       postgres -c shared_buffers=160MB -c max_connections=40 -c work_mem=8MB -c maintenance_work_mem=64MB
-      -c effective_cache_size=512MB -c random_page_cost=1.1 -c log_min_duration_statement=1000 -c log_lock_waits=on
+      -c effective_cache_size=384MB -c random_page_cost=1.1 -c log_min_duration_statement=1000 -c log_lock_waits=on
     shm_size: 128m
-    mem_limit: 768m
-    memswap_limit: 768m
+    mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.5
     pids_limit: 200
     security_opt: ["no-new-privileges:true"]

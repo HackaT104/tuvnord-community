@@ -129,7 +129,7 @@ Việc không được mất (thông báo) đi qua **outbox** có `attempts`/`ne
 | Thành phần | Cách chạy | Giới hạn (Proposed) |
 |---|---|---|
 | `community-api` | **systemd** (giống `lms-api`), user riêng `community` | `MemoryMax=512M`, `MALLOC_ARENA_MAX=2` (T8), `CPUQuota=150%`, `LimitNOFILE=4096`, `TasksMax` |
-| `community-db` | Docker (`postgres:17-alpine`), publish `127.0.0.1:5433` | `mem_limit 768m`, `shared_buffers≈128–192MB`, `max_connections 30`, log `max-size` |
+| `community-db` | Docker (`postgres:17-alpine`), publish `127.0.0.1:5433` | `mem_limit 512m`, `shared_buffers≈128–192MB`, `max_connections 30`, log `max-size` |
 | Frontend | file tĩnh do Caddy phục vụ | — |
 | Caddy | thêm site block `community.tuvnordvn.com` | không đụng site LMS |
 
