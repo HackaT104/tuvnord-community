@@ -46,8 +46,8 @@ function Bell() {
 function Logo() {
   return (
     <Link to="/" aria-label="TÜV NORD Learning Community" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-      <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32" />
-      <span className="border-l border-border-strong pl-2.5 text-sm leading-4 max-[359px]:hidden sm:pl-3 sm:text-lg sm:leading-7 lg:max-[1439px]:text-base lg:max-[1439px]:leading-5">Learning <br className="sm:hidden lg:max-[1439px]:inline" />Community</span>
+      <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32 xl:w-36" />
+      <span className="text-sm leading-4 text-muted max-[359px]:hidden sm:text-lg sm:leading-7 lg:max-[1439px]:text-base lg:max-[1439px]:leading-5">Learning <br className="sm:hidden lg:max-[1439px]:inline" />Community</span>
     </Link>
   );
 }
@@ -56,15 +56,15 @@ function GlobalSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement
   const nav = useNavigate();
   const m = useMatch("/c/:id/*");
   return (
-    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-40 lg:block xl:w-56" onSubmit={(e) => {
+    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-36 lg:block xl:w-52 2xl:w-60" onSubmit={(e) => {
       e.preventDefault();
       const q = new FormData(e.currentTarget).get("q");
       if (typeof q === "string" && q.trim()) void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`);
     }}>
       <label htmlFor="g-search" className="sr-only">Tìm kiếm (phím tắt: /)</label>
-      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-xl border border-border-strong bg-surface py-2 pl-10 pr-10 text-sm placeholder:text-muted" />
-      <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-5 w-5" />
-      <kbd aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 rounded-md bg-soft px-2 font-sans text-xs leading-6 text-muted pointer-coarse:hidden">/</kbd>
+      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-full border border-border bg-white/60 py-2 pl-11 pr-10 hover:bg-white focus:bg-white text-sm placeholder:text-muted" />
+      <Icon name="search" className="pointer-events-none absolute left-3.5 top-3 h-5 w-5 text-muted" />
+      <kbd aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-soft px-2.5 font-sans text-xs leading-6 text-muted max-xl:hidden pointer-coarse:hidden">/</kbd>
     </form>
   );
 }
@@ -75,8 +75,10 @@ async function logout() {
   window.location.assign("/");
 }
 
+const ROLES: Record<string, string> = { super_admin: "Quản trị cấp cao", lms_admin: "Quản trị LMS", org_manager: "Quản lý tổ chức", instructor: "Giảng viên", learner: "Học viên" };
+
 /** Ảnh và tên ở góc phải; bấm để mở menu (disclosure: Tab đi qua bình thường, Esc hoặc bấm ra ngoài để đóng). */
-function Account({ id, name }: { id: string; name: string }) {
+function Account({ id, name, role }: { id: string; name: string; role: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -92,8 +94,9 @@ function Account({ id, name }: { id: string; name: string }) {
   const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-soft";
   return (
     <div ref={box} role="region" aria-label="Tài khoản" className="relative">
-      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? "account-menu" : undefined} onClick={() => setOpen((o) => !o)} className="flex min-h-11 items-center gap-2 rounded-xl px-1 hover:bg-soft">
-        <Initials id={id} name={name} /><span className="sr-only">Tài khoản của {name}</span><Icon name="down" className="h-4 w-4 max-sm:hidden" />
+      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? "account-menu" : undefined} onClick={() => setOpen((o) => !o)} className="flex min-h-11 items-center gap-2 rounded-full px-1 hover:bg-white/70">
+        <Initials id={id} name={name} /><span className="sr-only">Tài khoản của {name}</span>
+        <span aria-hidden="true" className="hidden max-w-40 px-1 text-left 2xl:block"><span className="block truncate text-[0.9375rem] leading-5">{name}</span>{ROLES[role] && <span className="block truncate text-xs text-muted">{ROLES[role]}</span>}</span><Icon name="down" className="h-4 w-4 max-sm:hidden" />
       </button>
       {open && (
         <div id="account-menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg">
@@ -140,11 +143,11 @@ function MainNav({ unread }: { unread: number }) {
   return (
     <nav aria-label="Chính" className="hidden self-stretch whitespace-nowrap lg:flex lg:gap-1 xl:gap-2 min-[1440px]:gap-5">
       {items.map(([to, text, on]) => (
-        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-2 text-[0.9375rem] xl:px-3 xl:text-base after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] ${on ? "font-bold text-primary after:bg-primary" : "font-medium hover:text-primary"}`}>
+        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-2 text-[0.9375rem] xl:px-3 xl:text-base font-medium after:absolute after:inset-x-2 after:bottom-3 after:h-0.5 xl:after:inset-x-3 ${on ? "text-primary after:bg-primary" : "text-muted hover:text-text"}`}>
           {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
         </Link>
       ))}
-      <a href="/auth/lms" className="my-2.5 ml-1 flex items-center gap-2 rounded-xl border border-border-strong px-3 text-[0.9375rem] font-medium hover:border-primary hover:text-primary xl:px-4 xl:text-base">Vào LMS<Icon name="arrow" className="h-5 w-5 max-xl:hidden" /></a>
+      <a href="/auth/lms" className="my-3 ml-1 flex items-center gap-2 rounded-full border border-border-strong px-3 text-[0.9375rem] font-medium hover:border-primary hover:text-primary xl:px-4 xl:text-base">Vào LMS<Icon name="arrow" className="h-5 w-5 max-xl:hidden" /></a>
     </nav>
   );
 }
@@ -155,7 +158,7 @@ function CommunityBar({ communities }: { communities: CommunitiesResult | null }
   const c = communities?.state === "ok" ? communities.items.find((x) => x.id === cur) : undefined;
   if (!c) return null;
   return (
-    <nav aria-label="Khu vực cộng đồng" className="hidden items-center gap-6 border-b border-border bg-surface px-8 py-2 lg:flex">
+    <nav aria-label="Khu vực cộng đồng" className="mx-4 mt-3 hidden items-center gap-6 px-4 lg:flex xl:mx-8">
       <div className="flex min-w-0 items-center gap-3"><Cover community={c} className="h-9 w-14 shrink-0 rounded-lg" /><span className="truncate font-bold">{c.name}</span></div>
       <div className="flex shrink-0 gap-1">
         <Areas id={c.id} className={({ isActive }) => `flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm ${isActive ? "bg-tint font-bold text-primary" : "font-medium hover:bg-soft"}`} />
@@ -212,6 +215,8 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const unread = useUnread("/api/chat/unread-count", authed);
   // Trang chat chiếm trọn chiều cao màn hình, tự cuộn bên trong và tự quản lý focus (3 màn trên mobile).
   const chat = useMatch("/c/:id/chat/*") !== null;
+  // Trang chủ: thanh kính nổi đè lên ảnh đầu trang, nội dung cuộn bên dưới nó.
+  const home = loc.pathname === "/";
 
   useEffect(() => {
     if (!authed) return;
@@ -254,8 +259,8 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-xl focus:bg-surface focus:p-3">
         Bỏ qua đến nội dung chính
       </a>
-      <div className={`flex flex-col ${authed ? `lg:h-dvh lg:min-h-[34rem] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
-        <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:gap-4 xl:gap-6 xl:px-8">
+      <div className={`relative flex flex-col ${authed ? `lg:h-dvh lg:min-h-[34rem] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
+        <header className={`glass z-20 flex min-h-14 shrink-0 items-center gap-1 rounded-[1.5rem] px-2 sm:gap-2 sm:px-4 lg:min-h-[4.25rem] lg:gap-4 xl:gap-6 xl:px-6 ${home ? "absolute inset-x-2 top-2 lg:inset-x-4 lg:top-3 xl:inset-x-8" : "relative mx-2 mt-2 lg:mx-4 lg:mt-3 xl:mx-8"}`}>
           {authed && (
             <button ref={menuRef} type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls={open ? "sidebar" : undefined} onClick={() => setOpen((o) => !o)}>
               <Icon name="menu" className="h-6 w-6" /><span className="sr-only">Cộng đồng</span>
@@ -263,7 +268,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
           )}
           <Logo />
           {authed && <div className="flex flex-1 self-stretch lg:justify-center"><MainNav unread={unread} /></div>}
-          {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><Bell /><Account id={me.me.id} name={me.me.display_name} /></div>
+          {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><Bell /><Account id={me.me.id} name={me.me.display_name} role={me.me.role} /></div>
             : me?.state === "anonymous" ? <Button asChild className="ml-auto max-sm:px-3"><a href="/auth/login" aria-label="Đăng nhập bằng tài khoản LMS">Đăng nhập</a></Button> : null}
         </header>
         {authed && open && (
@@ -276,7 +281,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
           </>
         )}
         {authed && <CommunityBar communities={communities} />}
-        <main id="main" ref={mainRef} tabIndex={-1} className="relative min-h-0 flex-1 outline-none lg:overflow-y-auto">{children}</main>
+        <main id="main" ref={mainRef} tabIndex={-1} className={`relative min-h-0 flex-1 outline-none lg:overflow-y-auto ${home ? "lg:scroll-pt-24" : ""}`}>{children}</main>
         <footer className={authed ? "sr-only" : "border-t border-border px-4 py-5 text-sm text-muted lg:px-8"}>TÜV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
       </div>
     </OpenedCtx.Provider></CommunitiesCtx.Provider></MeCtx.Provider>

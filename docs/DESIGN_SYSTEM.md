@@ -21,6 +21,8 @@ Tương phản **tính bằng script** (chữ ≥ 4.5:1, thành phần UI ≥ 3:
 
 Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô nhập được làm đậm hơn để đạt AA trên mọi nền.
 
+**Thanh điều hướng:** thanh kính nổi bo tròn theo LMS (`.glass`, nền trắng 84%); trang chủ đặt đè lên ảnh, trang khác nằm trên nội dung. Độ mờ không hạ dưới 82%: chữ phụ phải ≥ 4.5:1 cả khi phía sau là màu đen.
+
 **Hero:** mảng `#001A80` cắt chéo, chữ trắng (14.39:1); có test Playwright đo từng điểm ảnh phía sau chữ ở bốn cỡ màn hình. `--border` chỉ để trang trí. Sáu tông `tone-0..5` cho chữ tắt tên: gán theo id, chữ trắng ≥ 5.34; tên luôn có bằng chữ.
 
 ## 3. Chữ

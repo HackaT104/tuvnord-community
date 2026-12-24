@@ -98,10 +98,10 @@ function Feed() {
 /** Ảnh nằm trên, chữ nằm dưới ở mobile; từ lg thì mảng xanh cắt chéo đè lên mép trái của ảnh. Chữ là văn bản thật, không nằm trong ảnh. */
 function Hero({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section aria-labelledby="home-title" className="relative overflow-hidden lg:h-[clamp(17rem,21vw,26rem)]">
+    <section aria-labelledby="home-title" className="relative overflow-hidden lg:h-[clamp(22rem,26vw,31rem)]">
       <img src={hero} srcSet={`${heroSmall} 900w, ${hero} 1671w`} sizes="(min-width: 64rem) 68vw, 100vw" width={1671} height={941} alt="" fetchPriority="high"
-        className="h-48 w-full object-cover object-[50%_22%] sm:h-64 lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[68%]" />
-      <div className="hero-panel relative px-5 py-7 lg:flex lg:h-full lg:w-[43%] lg:flex-col lg:justify-center lg:py-0 lg:pr-[10%] lg:pl-8">
+        className="h-60 w-full object-cover object-[50%_22%] sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[68%]" />
+      <div className="hero-panel relative px-5 py-7 lg:flex lg:h-full lg:w-[43%] lg:flex-col lg:justify-center lg:pt-20 lg:pb-0 lg:pr-[10%] lg:pl-8">
         <h1 id="home-title" className="text-[1.75rem] font-bold leading-tight tracking-tight lg:text-[clamp(1.875rem,2.9vw,3rem)]">{title}</h1>
         <div className="mt-2 max-w-[24rem] text-base lg:text-lg">{children}</div>
         {action && <div className="mt-5">{action}</div>}

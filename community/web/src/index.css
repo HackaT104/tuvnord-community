@@ -52,6 +52,9 @@
 .tone-5 { --tone: #c23a2b; --tone-soft: #fde3df; }
 .tone-solid { background: var(--tone); color: #fff; }
 
+/* Thanh điều hướng kiểu kính như LMS. Nền trắng 84%: chữ phụ vẫn ≥ 4.5:1 dù phía sau là màu đen. */
+.glass { background: rgb(255 255 255 / 84%); border: 1px solid rgb(255 255 255 / 90%); box-shadow: 0 0 0 1px rgb(7 19 51 / 6%), 0 8px 24px rgb(7 19 51 / 10%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+
 /* Hero: mảng xanh đậm cắt chéo đè lên ảnh (chỉ từ lg; mobile thì ảnh nằm trên, chữ nằm dưới). */
 .hero-panel { background: #001a80; color: #fff; }
 .hero-panel :focus-visible { outline-color: #fff; }

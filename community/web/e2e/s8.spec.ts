@@ -111,7 +111,8 @@ test("reflow 320px: không trang nào bị cuộn ngang (WCAG 1.4.10)", async ({
 test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi cỡ màn hình", async ({ page }) => {
   await mockAll(page);
   await page.route("**/api/chat/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
-  for (const width of [1024, 1280, 1439, 1440, 1920]) {
+  await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", display_name: "Nguyễn Hoàng Thị Phương Quỳnh Anh", role: "super_admin" } }));
+  for (const width of [1024, 1280, 1439, 1440, 1535, 1536, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Chính" });
@@ -119,13 +120,41 @@ test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi c
     await expect(nav.getByRole("link", { name: "Vào LMS" })).toHaveAttribute("href", "/auth/lms");
     const m = await page.evaluate(() => { const h = document.querySelector("header")!; return [h.scrollWidth - h.clientWidth, h.offsetHeight]; });
     expect(m[0], `tràn ở ${width}`).toBeLessThanOrEqual(0);
-    expect(m[1], `xuống dòng ở ${width}`).toBeLessThanOrEqual(65);
+    expect(m[1], `xuống dòng ở ${width}`).toBeLessThanOrEqual(70);
     const [a, b] = [await nav.boundingBox(), await page.getByRole("search", { name: "Tìm nhanh" }).boundingBox()];
     expect(a!.x + a!.width, `đè lên ô tìm kiếm ở ${width}`).toBeLessThanOrEqual(b!.x);
   }
   await page.setViewportSize({ width: 375, height: 700 });
   await page.getByRole("button", { name: "Cộng đồng" }).click();
   await expect(page.locator("#sidebar").getByRole("link", { name: "Vào LMS" })).toBeVisible();
+});
+
+test("thanh kính: chữ đạt tương phản AA dù phía sau là ảnh, mảng xanh đậm hay nền đen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await mockAll(page);
+  await page.goto("/");
+  const link = page.getByRole("navigation", { name: "Chính" }).getByRole("link", { name: "Cộng đồng" });
+  await expect(link).toBeVisible();
+  // Trường hợp xấu nhất: sau thanh toàn màu đen.
+  await page.evaluate(() => {
+    const css = new CSSStyleSheet(); // CSP chặn thẻ <style>, nên gắn qua CSSOM
+    css.replaceSync("#main{background:#000!important} #main *{visibility:hidden!important} header *{color:transparent!important}");
+    document.adoptedStyleSheets = [css];
+  });
+  const shot = (await page.screenshot({ clip: (await link.boundingBox())! })).toString("base64");
+  const worst = await page.evaluate(async (s) => {
+    const lum = (r: number, g: number, b: number) => { const f = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))]));
+    const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    let min = 1;
+    for (let i = 0; i < d.length; i += 4) min = Math.min(min, lum(d[i]!, d[i + 1]!, d[i + 2]!));
+    const muted = lum(0x4b, 0x59, 0x72), primary = lum(0, 0x38, 0xe5);
+    return (min + 0.05) / (Math.max(muted, primary) + 0.05);
+  }, shot);
+  expect(worst).toBeLessThan(15); // có nền đen thật phía sau, không phải nền trắng
+  expect(worst).toBeGreaterThanOrEqual(4.5);
 });
 
 test("bàn phím (mobile): mở sidebar bằng nút, vào liên kết, Esc đóng", async ({ page }) => {
