@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { schemeDifference } from "../e2e/pixels";
 
 // Chat THẬT: hai trình duyệt → vite preview (/api, /ws) → community-api → PostgreSQL. Dữ liệu giả từ seed_chat.sql.
 const A = "00000000-0000-7000-8000-00000000ca01";
@@ -324,6 +325,15 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("luôn sáng: chat trên máy để chế độ tối giống hệt chế độ sáng", async ({ browser }) => {
+  const p = await as(browser, 1, chat(T(2)), { colorScheme: "dark" });
+  await expect(log(p).getByText("Tin nhắn đã được tác giả xóa").first()).toBeVisible();
+  await input(p).fill("đang soạn");
+  await p.waitForLoadState("networkidle");
+  await p.mouse.move(0, 0);
+  expect(await schemeDifference(p)).toBeLessThanOrEqual(2);
+});
 
 test("reflow 320px và phóng 400% (320×256): không cuộn ngang, ô soạn vẫn tới được", async ({ browser }) => {
   const p = await as(browser, 1, `/c/${A}/chat`, { viewport: { width: 320, height: 256 } });

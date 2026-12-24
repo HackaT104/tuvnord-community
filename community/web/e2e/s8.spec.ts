@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { schemeDifference } from "./pixels";
 
 const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const ME = { id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" };
@@ -80,6 +81,19 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
   }
+}
+
+// Giao diện luôn sáng: máy để chế độ tối phải ra cùng màu ở mọi điểm ảnh như chế độ sáng (nền, chữ, logo, ô nhập, thanh cuộn).
+for (const [name, url, expectText] of PAGES) {
+  test(`luôn sáng: ${name}`, async ({ page }) => {
+    await mockAll(page);
+    await page.goto(url);
+    await expect(page.getByText(expectText).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.mouse.move(0, 0);
+    expect(await schemeDifference(page, true)).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
+  });
 }
 
 test("reflow 320px: không trang nào bị cuộn ngang (WCAG 1.4.10)", async ({ page }) => {

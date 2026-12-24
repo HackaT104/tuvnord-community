@@ -8,18 +8,18 @@ Chuyên nghiệp, sạch, học thuật, doanh nghiệp, đồng nhất với LM
 ## 2. Màu (token ngữ nghĩa)
 Tương phản **tính bằng script** (chữ ≥ 4.5:1, thành phần UI ≥ 3:1). Ba dòng chữ đầu: mức thấp nhất trên cả sáu nền; các dòng còn lại: trên `--bg`, `--surface`, `--soft`.
 
-| Token | Sáng | Tối | Dùng cho | Thấp nhất (sáng / tối) |
-|---|---|---|---|---|
-| `--bg` / `--surface` / `--soft` / `--tint` | `#f8f7f5` / `#ffffff` / `#f2f4f8` / `#dfe9ff` | `#0b1020` / `#131a2e` / `#1d2640` / `#22305f` | nền trang / thẻ / nền phụ / mục đang chọn, thẻ chủ đề | — |
-| `--mine` / `--theirs` | `#d8e6ff` / `#f1f2f5` | `#243a78` / `#1f2842` | bong bóng của mình / của người khác | — |
-| `--text` | `#071333` | `#e8ecf8` | chữ chính | 14.51 / 9.11 |
-| `--text-muted` | `#4b5972` | `#a8b2cb` | chữ phụ | 5.61 / 5.07 |
-| `--primary` | `#0038e5` | `#a3b8ff` | hành động, link, focus | 6.19 / 5.56 |
-| `--danger` | `#b0222d` | `#ff9b91` | lỗi | 6.13 / 7.37 |
-| `--success` | `#16734b` | `#79d794` | thành công | 5.32 / 8.52 |
-| `--border-strong` | `#7b869b` | `#73809f` | viền ô nhập (cần ≥ 3:1) | 3.33 / 3.79 |
+| Token | Sáng | Dùng cho | Thấp nhất |
+|---|---|---|---|
+| `--bg` / `--surface` / `--soft` / `--tint` | `#f8f7f5` / `#ffffff` / `#f2f4f8` / `#dfe9ff` | nền trang / thẻ / nền phụ / mục đang chọn, thẻ chủ đề | — |
+| `--mine` / `--theirs` | `#d8e6ff` / `#f1f2f5` | bong bóng của mình / của người khác | — |
+| `--text` | `#071333` | chữ chính | 14.51 |
+| `--text-muted` | `#4b5972` | chữ phụ | 5.61 |
+| `--primary` | `#0038e5` | hành động, link, focus | 6.19 |
+| `--danger` | `#b0222d` | lỗi | 6.13 |
+| `--success` | `#16734b` | thành công | 5.32 |
+| `--border-strong` | `#7b869b` | viền ô nhập (cần ≥ 3:1) | 3.33 |
 
-Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô nhập được làm đậm hơn để đạt AA trên mọi nền. Kit không có giao diện tối nên bảng tối là của dự án.
+Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô nhập được làm đậm hơn để đạt AA trên mọi nền.
 
 **Hero:** mảng `#001A80` cắt chéo, chữ trắng (14.39:1); có test Playwright đo từng điểm ảnh phía sau chữ ở bốn cỡ màn hình. `--border` chỉ để trang trí. Sáu tông `tone-0..5` cho chữ tắt tên: gán theo id, chữ trắng ≥ 5.34; tên luôn có bằng chữ.
 
@@ -38,7 +38,7 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 
 ### Tài sản hình ảnh (`web/src/assets/`)
 - Nguồn: UI kit của người dùng. Ảnh hero, ảnh bìa và 24 ảnh đại diện là hình tạo bằng AI theo ghi chú của kit; cần người phụ trách thương hiệu xem trước khi dùng công khai (nhất là logo trên áo trong ảnh hero).
-- Logo là file gốc đã cắt lề và thu nhỏ, không vẽ lại: bản xanh cho nền sáng, bản trắng cho nền tối.
+- Logo là file gốc đã cắt lề và thu nhỏ, không vẽ lại: luôn dùng bản xanh vì giao diện luôn sáng.
 - Ảnh bìa chọn theo từ khóa trong tên cộng đồng (`lib/covers.ts`), không khớp thì cố định theo id. Chỉ để trang trí.
 
 ### Phần của mẫu chưa làm vì chưa có dữ liệu thật
@@ -69,7 +69,7 @@ Khung: thanh trên + thanh phụ theo cộng đồng + `main` (xem `WIREFRAMES.m
 ## 7. Khả năng truy cập
 - Mọi trang có landmark `main`; input luôn có `label` (bài học từ Answer: thiếu `main`, textbox không tên — Observed).
 - Focus ring `2px --primary` offset `2px`; không `outline: none` mà không thay thế.
-- Mục tiêu chạm ≥ 44×44 px trên mobile; hỗ trợ `prefers-reduced-motion` và `prefers-color-scheme`.
+- Mục tiêu chạm ≥ 44×44 px trên mobile; hỗ trợ `prefers-reduced-motion`. Giao diện luôn sáng, không theo `prefers-color-scheme` (chủ dự án quyết định 12/2026).
 - Nội dung người dùng (Markdown) được render trong vùng có kiểu riêng, không phá heading outline của trang.
 - Không dùng màu làm tín hiệu duy nhất (✔ kèm chữ "Đã chấp nhận").
 

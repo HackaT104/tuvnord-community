@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import logoBlue from "@/assets/brand/tuv-nord-electric-blue.webp";
-import logoWhite from "@/assets/brand/tuv-nord-white.webp";
 import { Icon } from "@/components/Icon";
 import { Cover, Initials } from "@/components/Initials";
 import { Button } from "@/components/ui/button";
@@ -47,10 +46,7 @@ function Bell() {
 function Logo() {
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-      <picture>
-        <source srcSet={logoWhite} media="(prefers-color-scheme: dark)" />
-        <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32" />
-      </picture>
+      <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32" />
       <span className="border-l border-border-strong pl-2.5 max-[359px]:hidden text-base leading-7 sm:pl-3 sm:text-xl">Learning</span>
     </Link>
   );
