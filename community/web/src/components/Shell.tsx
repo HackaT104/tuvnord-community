@@ -45,8 +45,8 @@ function Bell() {
 
 function Logo() {
   return (
-    <Link to="/" aria-label="TÜV NORD Learning Community" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-      <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32 xl:w-36" />
+    <Link to="/" aria-label="TUV NORD Learning Community" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+      <img src={logoBlue} alt="TUV NORD" width={480} height={73} className="h-auto w-24 sm:w-32 xl:w-36" />
       <span className="text-sm leading-4 text-muted max-[359px]:hidden sm:text-lg sm:leading-7 lg:max-[1439px]:text-base lg:max-[1439px]:leading-5">Learning <br className="sm:hidden lg:max-[1439px]:inline" />Community</span>
     </Link>
   );
@@ -282,7 +282,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
         )}
         {authed && <CommunityBar communities={communities} />}
         <main id="main" ref={mainRef} tabIndex={-1} className={`relative min-h-0 flex-1 outline-none lg:overflow-y-auto ${home ? "lg:scroll-pt-24" : ""}`}>{children}</main>
-        <footer className={authed ? "sr-only" : "border-t border-border px-4 py-5 text-sm text-muted lg:px-8"}>TÜV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
+        <footer className={authed ? "sr-only" : "border-t border-border px-4 py-5 text-sm text-muted lg:px-8"}>TUV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
       </div>
     </OpenedCtx.Provider></CommunitiesCtx.Provider></MeCtx.Provider>
   );
