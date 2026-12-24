@@ -44,7 +44,7 @@ export function ChatInfo({ community, items, onClose }: { community: MyCommunity
   return (
     <aside id="chat-info" aria-label="Thông tin cuộc trò chuyện" className={`${cardCls} absolute inset-y-0 right-0 z-10 w-full max-w-sm overflow-y-auto p-4 max-xl:shadow-lg max-lg:rounded-none lg:inset-y-4 lg:right-8 xl:static xl:w-[18rem] xl:shrink-0 2xl:w-[22rem]`}>
       <div className="mb-2 flex justify-end xl:hidden"><button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-soft"><Icon name="close" /><span className="sr-only">Đóng thông tin</span></button></div>
-      <Cover community={community} className="aspect-[2.3/1] w-full rounded-xl" />
+      <Cover community={community} className="w-full rounded-xl" />
       <h2 className="mt-4 break-words text-xl font-bold leading-snug"><Link to={`/c/${community.id}`} className="hover:text-primary">{community.name}</Link></h2>
       <p className="mt-1 text-sm text-muted">{members(community.member_count)} · {describe(community)}</p>
       <div className="mt-5 border-t border-border pt-4">

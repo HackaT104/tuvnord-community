@@ -36,7 +36,7 @@ pub struct Uploads {
     /// Số lượt tải lên đang nhận dữ liệu (mỗi lượt giữ tối đa 5 MB RAM).
     inflight: Arc<Semaphore>,
     /// Mỗi lúc chỉ xử lý một ảnh: ảnh 40 triệu điểm chiếm hơn 100 MB RAM khi giải mã.
-    cpu: Arc<Semaphore>,
+    pub(crate) cpu: Arc<Semaphore>,
     /// Lượt tải lên cùng lúc của một người: gửi thật chậm nhiều tệp không được chặn người khác.
     pub per_user: PerKey<Uuid>,
 }

@@ -375,6 +375,8 @@ pub struct MyCommunity {
     pub access: String,
     /// Số người đang vào được cộng đồng này (còn hạn, tài khoản không bị khóa), gồm cả người chỉ đọc.
     pub member_count: i64,
+    /// Ảnh bìa khóa học lấy từ LMS; `null` = giao diện dùng ảnh minh họa. Ảnh đổi thì địa chỉ đổi.
+    pub cover_url: Option<String>,
 }
 
 /// Điều kiện "cộng đồng của tôi" ($1 = người xem; bí danh m = memberships, c = communities). Dùng chung để không nơi nào
@@ -394,7 +396,8 @@ const MY_COMMUNITIES_SQL: &str = concat!(
     "SELECT c.id, c.kind, c.slug, c.name, m.role, m.access,
        (SELECT count(*) FROM memberships o JOIN users u ON u.id = o.user_id AND u.status = 'active'
         WHERE o.community_id = c.id AND (o.valid_to IS NULL OR o.valid_to > now())
-          AND (o.source <> 'lms_admin' OR c.kind = 'global')) AS member_count ",
+          AND (o.source <> 'lms_admin' OR c.kind = 'global')) AS member_count,
+       (SELECT '/api/covers/' || v.hash FROM course_covers v WHERE c.kind = 'course' AND v.lms_ref = c.lms_ref) AS cover_url ",
     my_communities_from!()
 );
 

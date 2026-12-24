@@ -4154,6 +4154,58 @@
         ]
       }
     },
+    "/api/covers/{hash}": {
+      "get": {
+        "tags": [
+          "communities"
+        ],
+        "operationId": "get_cover",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "description": "Lấy từ `cover_url`; ảnh đổi thì địa chỉ đổi",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ảnh WebP, JPEG hoặc PNG",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/feed": {
       "get": {
         "tags": [
@@ -8337,6 +8389,13 @@
           "access": {
             "type": "string",
             "description": "full | readonly"
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ảnh bìa khóa học lấy từ LMS; `null` = giao diện dùng ảnh minh họa. Ảnh đổi thì địa chỉ đổi."
           },
           "id": {
             "type": "string",

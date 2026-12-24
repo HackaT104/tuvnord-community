@@ -11,6 +11,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
     // Cấu hình sai thì dừng ngay, trước khi chạm database.
+    let covers = env::var("LMS_HTTP_URL")
+        .ok()
+        .map(|v| community_api::covers::Lms::new(&v))
+        .transpose()?;
     let lms = Arc::new(DbLms::new(&env::var("LMS_DATABASE_URL")?)?);
     let metrics = Arc::new(ops::Metrics::default());
     let metrics_bind = env::var("METRICS_BIND")
@@ -69,6 +73,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let uploads = uploads_from_env().await?;
+    match covers {
+        Some(c) => {
+            tokio::spawn(community_api::covers::run(
+                c,
+                db.pool().clone(),
+                uploads.clone(),
+            ));
+        }
+        None => tracing::warn!("LMS_HTTP_URL chưa đặt: không chép ảnh bìa khóa học"),
+    }
     // Worker thông báo: role riêng (BYPASSRLS, quyền hẹp). Không cấu hình ⇒ KHÔNG có thông báo mới (sự kiện vẫn nằm trong outbox, không mất).
     let mut worker = None;
     match env::var("WORKER_DATABASE_URL") {

@@ -5,7 +5,7 @@ import talk from "@/assets/covers/expert-talk-carbon.webp";
 import safety from "@/assets/covers/health-safety.webp";
 import iso from "@/assets/covers/iso-management-systems.webp";
 
-/** Ảnh bìa chỉ để trang trí: máy chủ chưa lưu ảnh cho cộng đồng nên chọn theo từ khóa trong tên, không khớp thì cố định theo id. */
+/** Ảnh minh họa khi cộng đồng không có `cover_url` (chưa có ảnh ở LMS, cộng đồng chung): chọn theo từ khóa trong tên, không khớp thì cố định theo id. */
 const RULES: [RegExp, string][] = [
   [/carbon|khí nhà kính|phát thải|14064/i, carbon],
   [/esg|bền vững|môi trường|năng lượng|14001|50001/i, esg],

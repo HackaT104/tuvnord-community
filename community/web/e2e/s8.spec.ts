@@ -5,8 +5,8 @@ import { schemeDifference } from "./pixels";
 const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const ME = { id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" };
 const COMMS = [
-  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO/IEC 27001 – Quản lý an toàn thông tin", role: "moderator", access: "full", member_count: 1204 },
-  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "member", access: "readonly", member_count: 1204 },
+  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO/IEC 27001 – Quản lý an toàn thông tin", role: "moderator", access: "full", member_count: 1204, cover_url: null },
+  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "member", access: "readonly", member_count: 1204, cover_url: null },
 ];
 const TAGS = [{ id: "t1", slug: "iso27001", name: "ISO 27001" }, { id: "t2", slug: "rui-ro", name: "Đánh giá rủi ro" }];
 const Q = (i: number, extra: object = {}) => ({ id: `q${i}`, author_id: "u2", author_name: "Trần Văn Bình", title: `Làm thế nào để đánh giá rủi ro tài sản thông tin số ${i}?`, status: "open", score: i, answer_count: i, has_accepted_answer: i === 1, tags: TAGS, last_activity_at: "2026-03-01T00:00:00Z", created_at: "2026-03-01T00:00:00Z", ...extra });

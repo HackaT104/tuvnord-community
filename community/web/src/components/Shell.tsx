@@ -163,7 +163,7 @@ function CommunityBar({ communities }: { communities: CommunitiesResult | null }
   if (!c) return null;
   return (
     <nav aria-label="Khu vực cộng đồng" className="mx-4 mt-3 hidden items-center gap-6 px-4 lg:flex xl:mx-8">
-      <div className="flex min-w-0 items-center gap-3"><Cover community={c} className="h-9 w-14 shrink-0 rounded-lg" /><span className="truncate font-bold">{c.name}</span></div>
+      <div className="flex min-w-0 items-center gap-3"><Cover community={c} className="h-9 shrink-0 rounded-lg" /><span className="truncate font-bold">{c.name}</span></div>
       <div className="flex shrink-0 gap-1">
         <Areas id={c.id} className={({ isActive }) => `flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm ${isActive ? "bg-tint font-bold text-primary" : "font-medium hover:bg-soft"}`} />
       </div>
@@ -195,7 +195,7 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
         {items.map((c) => (
           <li key={c.id}>
             <Link to={`/c/${c.id}`} aria-current={c.id === cur ? "true" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-1.5 text-[0.9375rem] hover:bg-soft ${c.id === cur ? "font-bold" : ""}`}>
-              <Cover community={c} className="h-8 w-11 shrink-0 rounded-md" /><span className="min-w-0 break-words">{c.name}</span>
+              <Cover community={c} className="h-8 shrink-0 rounded-md" /><span className="min-w-0 break-words">{c.name}</span>
             </Link>
             {c.id === cur && <div className="mt-1 mb-2 ml-7 grid gap-1 border-l border-border pl-3"><Areas id={c.id} className={menuCls} /></div>}
           </li>

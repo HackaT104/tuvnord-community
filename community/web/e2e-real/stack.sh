@@ -15,7 +15,7 @@ api_start() {
   DATABASE_URL=postgres://community_app@$U/e2e_real SEARCH_DATABASE_URL=postgres://community_search@$U/e2e_real \
   WORKER_DATABASE_URL=postgres://community_worker@$U/e2e_real LMS_AUTHORIZE_URL=http://127.0.0.1:8091/sso/authorize \
   LMS_DATABASE_URL=postgres://community_reader@$U/e2e_lms METRICS_BIND=127.0.0.1:8092 \
-  ALLOWED_ORIGIN=http://127.0.0.1:4174 UPLOAD_DIR="$UPDIR" BIND=127.0.0.1:8090 \
+  LMS_HTTP_URL=http://127.0.0.1:8091 ALLOWED_ORIGIN=http://127.0.0.1:4174 UPLOAD_DIR="$UPDIR" BIND=127.0.0.1:8090 \
   nohup "$ROOT/target/debug/community-api" >/tmp/e2e_api.log 2>&1 &
   echo $! > "$PIDF"
   for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8090/api/me && break; sleep 0.2; done
@@ -37,9 +37,15 @@ lms_start() {
   export FAKE_LMS_DATABASE_URL=postgres://postgres@$PGHOST:$PGPORT/e2e_lms
   psql -q -U postgres -c 'DROP DATABASE IF EXISTS e2e_lms WITH (FORCE)' -c 'CREATE DATABASE e2e_lms'
   (umask 077; "$ROOT/target/debug/fake-lms" init 2 >"$LMS_USERS")
+  # Khóa e2e-a có ảnh bìa ở LMS, e2e-b thì chưa. Hai khóa này không có ai ghi danh nên không ảnh hưởng đồng bộ.
+  psql -q -U postgres -d e2e_lms -v ON_ERROR_STOP=1 -v img="$(base64 -w0 "$ROOT/web/e2e-real/cover.webp")" <<'SQL'
+INSERT INTO fake_lms.thumbnails VALUES ('0190a0b0-0000-7000-8000-000000000001/0190a0b0-0000-7000-8000-000000000002.webp', decode(:'img', 'base64'));
+INSERT INTO fake_lms.courses VALUES ('e2e-a', 'Khóa A', true, '0190a0b0-0000-7000-8000-000000000001/0190a0b0-0000-7000-8000-000000000002.webp'), ('e2e-b', 'Khóa B', true, NULL);
+SQL
   COMMUNITY_CALLBACK_URL=http://127.0.0.1:4174/auth/callback BIND=127.0.0.1:8091 RUST_LOG=info \
   nohup "$ROOT/target/debug/fake-lms" >/tmp/e2e_lms.log 2>&1 &
   echo $! > "$LMSF"
+  for i in $(seq 1 50); do curl -sf -o /dev/null http://127.0.0.1:8091/healthz && break; sleep 0.1; done
 }
 # Trình quét thật, bộ mẫu thử chỉ có EICAR (nạp tức thì).
 scan_stop() {

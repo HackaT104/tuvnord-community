@@ -116,3 +116,11 @@
 **Phạm vi quyền:** đọc, kiểm duyệt, chat và quản lý chuyên mục ở mọi khóa và tổ chức, kể cả kênh riêng. Mọi hành động quản trị vào nhật ký kiểm duyệt.
 **Đã cân nhắc:** thêm nhánh "là quản trị viên" vào từng hàm RLS và câu truy vấn ⇒ nhiều chỗ, sót một chỗ là lỗi như cũ hoặc lộ dữ liệu.
 **Đánh đổi:** quản trị viên thấy mọi cộng đồng trong danh sách của mình và nhận thông báo báo cáo vi phạm ở mọi nơi. Không tính vào số thành viên của khóa. Quyền gán tay cho người đó ở cộng đồng bị thay, không khôi phục khi họ thôi làm quản trị.
+
+## ADR-030 — Ảnh bìa khóa học: Community chép từ LMS và tự phục vụ
+**Bối cảnh:** thẻ cộng đồng chọn ảnh theo từ khóa trong tên nên nhiều khóa trùng ảnh. LMS có ảnh bìa thật, công khai; CSP `img-src 'self' data:` không cho tải thẳng từ tên miền LMS; không sửa LMS, Caddy hay CSP.
+**Quyết định:** `community-api` đọc `GET /api/v1/pages/courses` của LMS lúc khởi động và 5 phút một lần (LMS lỗi thì thử lại sau 30 giây), chép ảnh vào bảng `course_covers`, ghép theo `communities.lms_ref`. Phục vụ ở `/api/covers/<sha256>`, cần đăng nhập; ảnh đổi thì địa chỉ đổi nên trình duyệt được giữ lâu dài. API trả `cover_url`, hoặc `null` để giao diện dùng ảnh minh họa.
+**Giữ hay bỏ ảnh:** chỉ bỏ khi khóa còn trong danh sách và LMS nói rõ `thumbnail_path` là `null` hoặc rỗng. LMS lỗi, danh sách lạ, khóa ngừng phát hành, ảnh hỏng: giữ ảnh đang có.
+**An toàn:** chỉ gọi `http://127.0.0.1:<cổng>` (`LMS_HTTP_URL`), không theo chuyển hướng, không gửi header nào ngoài `Host`; đường dẫn ảnh đúng dạng `<uuid>/<uuid>.(webp|jpg|jpeg|png)`; tối đa 4 MB; xác định loại bằng nội dung và giải mã thử trước khi lưu.
+**Đã cân nhắc:** lưu tệp trên đĩa ⇒ thêm một nơi phải sao lưu và dọn; trong database thì sao lưu, khôi phục có sẵn. So `thumbnail_path` để khỏi tải lại ⇒ bỏ sót ảnh bị thay tại chỗ; tải lại trong cùng máy rất rẻ.
+**Đánh đổi:** đổi ảnh ở LMS thì Community trễ tối đa 5 phút, và trang đang mở phải tải lại. Bản sao lưu lớn thêm vài trăm KB mỗi khóa.

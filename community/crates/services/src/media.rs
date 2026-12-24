@@ -151,6 +151,19 @@ pub fn process(bytes: Vec<u8>, raw_name: &str) -> Result<Media, ServiceError> {
     }
 }
 
+/// Loại tệp thật của ảnh bìa khóa học. Giải mã thử để ảnh hỏng không thành ô trống; nội dung giữ nguyên như ở LMS.
+pub fn cover_mime(bytes: &[u8]) -> Result<&'static str, ServiceError> {
+    let kind = sniff(bytes).ok_or(BAD_TYPE)?;
+    let mime = match kind {
+        Sniffed::Webp => "image/webp",
+        Sniffed::Jpeg => "image/jpeg",
+        Sniffed::Png => "image/png",
+        Sniffed::Gif | Sniffed::Pdf => return Err(BAD_TYPE),
+    };
+    decode(bytes, kind)?;
+    Ok(mime)
+}
+
 fn decode(bytes: &[u8], kind: Sniffed) -> Result<DynamicImage, ServiceError> {
     let format = match kind {
         Sniffed::Png => ImageFormat::Png,

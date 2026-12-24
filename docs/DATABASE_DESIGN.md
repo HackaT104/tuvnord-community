@@ -168,3 +168,6 @@ Mỗi cộng đồng có sẵn chuyên mục "Thảo luận chung" (`thao-luan-c
 
 ## Bổ sung migration 0018
 `memberships.source` thêm giá trị `lms_admin`; trigger `users_lms_admin` và `communities_lms_admins` giữ cho quản trị viên LMS là `admin` ở mọi cộng đồng (ADR-029). Đồng bộ ghi danh không ghi đè dòng `lms_admin`. `member_count` không đếm các dòng này, trừ cộng đồng chung.
+
+## Bổ sung migration 0019
+`course_covers(lms_ref, hash, mime, bytes, updated_at)`: ảnh bìa khóa học chép từ LMS (ADR-030), mỗi khóa một ảnh, tối đa 4 MB. Không có khóa ngoại tới `communities` vì ảnh có thể tới trước cộng đồng. Không chứa dữ liệu cá nhân nên không có RLS; ảnh vốn công khai ở LMS.

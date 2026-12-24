@@ -202,6 +202,8 @@ dependencies = [
  "domain",
  "futures-util",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "lms-contract",
  "rand 0.9.5",
  "realtime",

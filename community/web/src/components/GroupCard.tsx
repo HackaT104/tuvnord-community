@@ -9,10 +9,10 @@ import { describe, members } from "@/lib/labels";
 export function GroupCard({ c }: { c: MyCommunity }) {
   return (
     <li className={`${cardCls} group relative flex flex-col overflow-hidden hover:border-primary`}>
-      <Cover community={c} className="aspect-[4/1] min-h-28 w-full" />
+      <Cover community={c} className="w-full" />
       <div className="flex flex-1 items-center gap-4 px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 break-words text-lg font-bold leading-snug"><Link to={`/c/${c.id}`} className="after:absolute after:inset-0 after:rounded-2xl">{c.name}</Link></h3>
+          <h3 className="line-clamp-2 break-words text-lg font-bold leading-normal"><Link to={`/c/${c.id}`} className="after:absolute after:inset-0 after:rounded-2xl">{c.name}</Link></h3>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><Icon name="people" className="h-4 w-4" />{members(c.member_count)}</p>
           <p className="mt-0.5 text-sm text-muted">{describe(c)}</p>
         </div>

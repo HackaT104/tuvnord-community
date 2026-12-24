@@ -8,7 +8,7 @@ use std::{
 
 use axum::{
     Form, Router,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{HeaderValue, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::get,
@@ -197,6 +197,8 @@ pub fn router(lms: FakeLms) -> Router {
     Router::new()
         .route("/sso/authorize", get(form).post(submit))
         .route("/api/v1/me", get(me))
+        .route("/api/v1/pages/courses", get(courses))
+        .route("/storage/public/course-thumbnails/{*path}", get(thumbnail))
         .route("/healthz", get(async || "ok"))
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024))
         .with_state(Arc::new(lms))
@@ -226,6 +228,33 @@ async fn me(State(s): State<Arc<FakeLms>>, h: axum::http::HeaderMap) -> Response
             r#"{"user":null}"#,
         )
             .into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Như danh sách công khai của LMS thật: chỉ khóa đã phát hành.
+async fn courses(State(s): State<Arc<FakeLms>>) -> Response {
+    let body: Result<String, _> = sqlx::query_scalar(
+        "SELECT json_build_object('published', coalesce(json_agg(json_build_object('id', id, 'title', name, 'status', 'published',
+           'thumbnail_path', thumbnail_path)), '[]'))::text FROM fake_lms.courses WHERE published",
+    )
+    .fetch_one(&s.pool)
+    .await;
+    match body {
+        Ok(b) => ([(header::CONTENT_TYPE, "application/json")], b).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn thumbnail(State(s): State<Arc<FakeLms>>, Path(path): Path<String>) -> Response {
+    let bytes: Result<Option<Vec<u8>>, _> =
+        sqlx::query_scalar("SELECT bytes FROM fake_lms.thumbnails WHERE path = $1")
+            .bind(path)
+            .fetch_optional(&s.pool)
+            .await;
+    match bytes {
+        Ok(Some(b)) => ([(header::CONTENT_TYPE, "image/webp")], b).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

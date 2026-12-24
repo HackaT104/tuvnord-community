@@ -55,3 +55,6 @@ Bộ mẫu virus tự tải ngay sau lần triển khai đầu; trong lúc chờ
 
 ## Ảnh đại diện dùng chung với LMS (ADR-028)
 Máy cài mới: `install.sh` tự tạo role và `/etc/community/avatar.env`. Máy cài từ trước migration 0016: sau `deploy.sh`, chạy một lần `sudo /opt/community/current/deploy/scripts/enable-avatar.sh`, rồi thêm khối `@community_avatar` trong `deploy/caddy/lms-sso.caddy` vào `/etc/community/lms-sso.caddy`, `caddy validate`, `systemctl reload caddy`. Ảnh trả 503 trong khi đăng nhập vẫn chạy: xem `journalctl -u community-sso`, thường là thiếu `avatar.env`.
+
+## Ảnh bìa khóa học (ADR-030)
+`community-api` tự chép từ LMS lúc khởi động và 5 phút một lần; không cần cấu hình gì (`LMS_HTTP_URL=http://127.0.0.1:8080` nằm trong unit). Muốn cập nhật ngay: `systemctl restart community-api`. Ảnh không đổi thì xem `journalctl -u community-api | grep 'ảnh bìa'`. LMS lỗi thì ảnh đang có vẫn giữ. LMS đổi cổng: tạo `/etc/systemd/system/community-api.service.d/lms.conf` ghi đè biến này (đừng sửa unit, `deploy.sh` sẽ chép đè).

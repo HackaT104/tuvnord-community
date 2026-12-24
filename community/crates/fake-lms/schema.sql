@@ -1,7 +1,13 @@
 -- Database của LMS GIẢ. Bảng nền chỉ để có cái mà view đọc; không mô phỏng lược đồ LMS thật.
 CREATE SCHEMA fake_lms;
 CREATE TABLE fake_lms.organizations (id text PRIMARY KEY, name text NOT NULL);
-CREATE TABLE fake_lms.courses (id text PRIMARY KEY, name text NOT NULL);
+CREATE TABLE fake_lms.courses (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  published boolean NOT NULL DEFAULT true,
+  thumbnail_path text
+);
+CREATE TABLE fake_lms.thumbnails (path text PRIMARY KEY, bytes bytea NOT NULL);
 CREATE TABLE fake_lms.accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   login text NOT NULL UNIQUE,

@@ -127,7 +127,7 @@ function Rooms({ id, hidden, onPick }: { id: string; hidden: boolean; onPick: (i
   if (!cur) return null;
   return (
     <div className={`${hidden ? "max-lg:hidden" : ""} flex items-center gap-3 px-5 pb-4`}>
-      <Cover community={cur} className="h-11 w-11 shrink-0 rounded-lg" />
+      <Cover community={cur} className="h-10 shrink-0 rounded-lg" />
       {items.length === 1 ? <p className="min-w-0 truncate font-bold">{cur.name}</p> : (
         <div className="min-w-0 flex-1"><label htmlFor="chat-room" className="sr-only">Phòng trò chuyện của</label>
           <select id="chat-room" value={id} onChange={(e) => onPick(e.target.value)} className={`${fieldCls} min-h-11 w-full truncate px-3 text-sm font-semibold`}>{items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>

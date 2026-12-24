@@ -7,6 +7,7 @@ pub mod chat_events;
 pub mod comments;
 pub mod common;
 pub mod community;
+pub mod cover;
 pub mod feed;
 pub mod forum;
 pub mod lms;

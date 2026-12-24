@@ -64,9 +64,9 @@ function Overview({ id, forum }: { id: string; forum: boolean }) {
   return (
     <div className="grid gap-4">
       {c && (
-        <section aria-labelledby="c-name" className={`${cardCls} overflow-hidden`}>
-          <Cover community={c} className="h-32 w-full lg:h-44" />
-          <div className="flex flex-wrap items-center gap-4 p-5">
+        <section aria-labelledby="c-name" className={`${cardCls} overflow-hidden sm:flex`}>
+          <Cover community={c} className="w-full self-start sm:w-64 sm:shrink-0 lg:w-72" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4 p-5">
             <div className="min-w-0 flex-1 basis-52"><h2 id="c-name" className="break-words text-xl font-bold leading-snug">{c.name}</h2><p className="mt-0.5 text-sm text-muted">{members(c.member_count)} · {describe(c)}</p></div>
             <Button asChild variant="secondary"><Link to={`/c/${id}/chat`}><Icon name="chat" />Vào phòng trò chuyện</Link></Button>
           </div>

@@ -6,7 +6,7 @@ StartLimitIntervalSec=0
 [Service]
 User=community
 Group=community
-Environment=RUST_LOG=info MALLOC_ARENA_MAX=2 BIND=127.0.0.1:8090 METRICS_BIND=127.0.0.1:8092 TRUST_PROXY=1 UPLOAD_DIR=/var/lib/community/uploads
+Environment=RUST_LOG=info MALLOC_ARENA_MAX=2 BIND=127.0.0.1:8090 METRICS_BIND=127.0.0.1:8092 TRUST_PROXY=1 UPLOAD_DIR=/var/lib/community/uploads LMS_HTTP_URL=http://127.0.0.1:8080
 # Địa chỉ database và LMS (chứa mật khẩu), quyền 0600.
 EnvironmentFile=/etc/community/api.env
 ExecStart=/opt/community/current/bin/community-api

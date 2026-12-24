@@ -5,6 +5,7 @@ pub mod avatars;
 pub mod chat;
 pub mod comments;
 pub mod communities;
+pub mod covers;
 pub mod error;
 pub mod feed;
 pub mod forum;
@@ -107,6 +108,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/me", get(session::me))
         .route("/api/me/avatar", axum::routing::put(avatars::set_mine))
         .route("/api/avatars", get(avatars::list))
+        .route("/api/covers/{hash}", get(covers::get))
         .route("/api/communities", get(communities::list))
         .route("/api/communities/{id}", get(communities::get_one))
         .route(

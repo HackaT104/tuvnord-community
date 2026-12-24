@@ -194,6 +194,49 @@ eq "$(choose "$LMSPW" 9) $(shown)" '{"avatar":9} 200 9' "đổi ở LMS thì Com
 eq "$(curl -s -o /dev/null -w '%{http_code}' "https://$L/healthz")" 200 "các đường dẫn khác của LMS như cũ"
 ps -o rss= -C community-sso
 
+step "Ảnh bìa khóa học từ LMS"
+# Hai ảnh thật có sẵn trong gói; ở đây đóng vai ảnh bìa trên LMS.
+thumb() { # $1 = số thứ tự, $2 = tệp ảnh
+  { printf "INSERT INTO fake_lms.thumbnails VALUES ('0190a0b0-0000-7000-8000-000000000001/0190a0b0-0000-7000-8000-00000000000%s.webp', decode('" "$1"
+    base64 -w0 "$2"
+    printf "', 'base64'));\n"; } | psqlc -d fake_lms
+}
+one() { find /opt/community/current/web/assets -name "$1-*.webp" | head -1; }
+thumb 1 "$(one audit-team)"
+thumb 2 "$(one health-safety)"
+listed() { psqlc -d fake_lms -c "UPDATE fake_lms.courses SET $1 WHERE id = 'staging-khoa-0'"; }
+path() { echo "thumbnail_path = '0190a0b0-0000-7000-8000-000000000001/0190a0b0-0000-7000-8000-00000000000$1.webp'"; }
+cover() { api GET /api/communities | jq -r '.. | objects | select(.name? == "ISO 27001 – Đánh giá viên nội bộ") | .cover_url'; }
+# Khởi động lại để có một lượt chép ngay, không đợi 5 phút.
+pull() {
+  systemctl restart community-api
+  for _ in $(seq 30); do [ "$(status /api/me)" = 200 ] && break; sleep 1; done
+  sleep 2
+}
+eq "$(cover)" null "chưa có ảnh bìa: giao diện dùng ảnh minh họa"
+# Máy này không có LMS ở cổng 8080 mặc định; chỉ bài diễn tập mới cần tệp này.
+install -d /etc/systemd/system/community-api.service.d
+printf '[Service]\nEnvironment=LMS_HTTP_URL=http://127.0.0.1:8091\n' >/etc/systemd/system/community-api.service.d/dien-tap.conf
+systemctl daemon-reload
+listed "$(path 1)"
+pull
+C1="$(cover)"
+eq "$(curl -s -b "$W/jar" -o "$W/bia" -D "$W/h" -w '%{http_code} %{content_type}' "$SITE$C1")" "200 image/webp" "ảnh bìa phục vụ từ tên miền Community"
+that "đúng từng byte như ở LMS" cmp -s "$W/bia" "$(one audit-team)"
+that "trình duyệt được giữ ảnh lâu" grep -qi '^cache-control: private.*immutable' "$W/h"
+eq "$(curl -s -o /dev/null -w '%{http_code}' "$SITE$C1")" 401 "chưa đăng nhập thì không xem được"
+listed "$(path 2)"
+pull
+C2="$(cover)"
+that "đổi ảnh ở LMS thì địa chỉ ảnh đổi" test "$C1" != "$C2" -a "$C2" != null
+listed "published = false"
+pull
+eq "$(cover)" "$C2" "khóa ngừng phát hành: giữ ảnh"
+kill "$FAKE_PID"
+pull
+eq "$(cover) $(status "$C2")" "$C2 200" "LMS tắt: ảnh đã chép vẫn hiện"
+start_fake
+
 step "Sao lưu"
 systemctl start community-backup.service
 B="$(find /var/backups/community -mindepth 1 -maxdepth 1 | sort | tail -1)"
@@ -208,6 +251,7 @@ repack B true
 sha256sum /etc/community/* >"$W/etc2"
 "$CUR/deploy.sh" "$DIR/community-B.tar.gz"
 eq "$(running)" B "đang chạy B"
+eq "$(cover)" "$C2" "ảnh bìa còn nguyên sau khi cập nhật"
 eq "$(status /api/me)" 200 "phiên đăng nhập còn nguyên"
 sleep 2
 R="$(sso "$LMSPW")"
