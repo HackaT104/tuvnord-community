@@ -41,6 +41,7 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 
 ### Tài sản hình ảnh (`web/src/assets/`)
 - Nguồn: UI kit của người dùng. Ảnh hero, ảnh bìa và 24 ảnh đại diện là hình tạo bằng AI theo ghi chú của kit; cần người phụ trách thương hiệu xem trước khi dùng công khai (nhất là logo trên áo trong ảnh hero).
+- `favicon.ico`, `icon.png` trong `web/public/` là đúng hai tệp của LMS; LMS đổi thì chép lại.
 - Logo là file gốc đã cắt lề và thu nhỏ, không vẽ lại: luôn dùng bản xanh vì giao diện luôn sáng.
 - Ảnh bìa chọn theo từ khóa trong tên cộng đồng (`lib/covers.ts`), không khớp thì cố định theo id. Chỉ để trang trí.
 

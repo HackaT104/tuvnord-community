@@ -103,6 +103,9 @@ JS="$(grep -o '/assets/[^"]*\.js' "$W/index" | head -1)"
 curl -sf -o /dev/null -D "$W/h" "$SITE$JS"
 that "tệp giao diện được lưu lâu dài" grep -qi 'cache-control: public.*immutable' "$W/h"
 eq "$(status /assets/khong-co.js)" 404 "tệp giao diện thiếu trả 404"
+icon() { curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$SITE/$1"; }
+that "favicon.ico là ảnh ($(icon favicon.ico))" grep -qE '^200 image/(x-icon|vnd.microsoft.icon) 2375$' <<<"$(icon favicon.ico)"
+eq "$(icon icon.png)" "200 image/png 678" "icon.png là ảnh"
 eq "$(status /c/abc)" 200 "đường dẫn của ứng dụng trả trang chủ"
 for p in metrics readyz; do
   curl -s -o "$W/got" "$SITE/$p"
