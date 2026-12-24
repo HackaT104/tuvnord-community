@@ -21,4 +21,6 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 [dev-dependencies]
 fake-lms = { path = "../fake-lms" }
+services = { path = "../services" }
+store = { path = "../store" }
 tower = { version = "0.5", features = ["util"] }

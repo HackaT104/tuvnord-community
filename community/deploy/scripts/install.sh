@@ -57,13 +57,6 @@ sql -c "REVOKE CONNECT ON DATABASE $DB FROM PUBLIC" \
   -c "GRANT CONNECT ON DATABASE $DB TO community_app, community_worker, community_search, community_scan"
 
 say "bí mật"
-# Đặt mật khẩu mới và trả địa chỉ kết nối. Mật khẩu đi qua stdin, không nằm trên dòng lệnh.
-url() {
-  local p
-  p="$(openssl rand -hex 24)"
-  echo "ALTER ROLE $1 PASSWORD '$p';" | sql
-  echo "postgres://$1:$p@127.0.0.1:5433/$DB"
-}
 # Ghi ra tệp tạm rồi mới đổi tên: dừng giữa chừng không để lại tệp thiếu mật khẩu.
 if [ ! -s "$ETC/migrate.env" ]; then
   u="$(url community_owner)"
@@ -88,6 +81,7 @@ ENV
   mv "$ETC/api.env.new" "$ETC/api.env"
 fi
 
+avatar_env
 # Mặc định chưa mở cho ai: sửa SSO_MODE trong sso.env rồi khởi động lại community-sso.
 if [ -n "${SSO_DATABASE_URL:-}" ] && [ ! -s "$ETC/sso.env" ]; then
   [ -n "$AUTHORIZE" ] || die "thiếu --lms-authorize-url"

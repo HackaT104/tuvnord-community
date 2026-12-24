@@ -14,7 +14,7 @@ Tương phản **tính bằng script** (chữ ≥ 4.5:1, thành phần UI ≥ 3:
 | `--mine` / `--theirs` | `#d8e6ff` / `#f1f2f5` | bong bóng của mình / của người khác | — |
 | `--text` | `#071333` | chữ chính | 14.51 |
 | `--text-muted` | `#4b5972` | chữ phụ | 5.61 |
-| `--primary` | `#0038e5` | hành động, link, focus | 6.19 |
+| `--primary` | `#001fd2` | hành động, link, focus; bằng màu của LMS | 7.84 |
 | `--danger` | `#b0222d` | lỗi | 6.13 |
 | `--success` | `#16734b` | thành công | 5.32 |
 | `--border-strong` | `#7b869b` | viền ô nhập (cần ≥ 3:1) | 3.33 |
@@ -34,7 +34,8 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 ## 4. Khoảng cách, hình khối, độ nổi
 - Thang spacing 4 px: `4 8 12 16 24 32 48 64`.
 - Bo góc: `8` (nút, ô nhập, mục menu), `12` (thẻ, khung), `14` (bong bóng chat), tròn (ảnh đại diện, số đếm). Thẻ dùng viền mảnh, không đổ bóng.
-- Thanh trên: logo, Tổng quan / Cộng đồng / Tin nhắn, tìm kiếm, chuông, tài khoản. Trong một cộng đồng có thêm thanh phụ (Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt). Dưới `lg` cả hai gộp vào menu trượt.
+- **Thanh trên trùng kích thước với LMS** (số đo do chủ dự án gửi 12/2026; `.topbar` trong `index.css`): rộng tối đa 1344, lề `clamp(12,3vw,32)`, cách mép trên `clamp(12,1.6vw,24)`, cao 64, bo 20; dưới 640 px cao 58, bo 16. Logo 150, chữ cạnh logo 14/20 nét 500, mục 13/19,5 nét 500 cách nhau 24, ô tìm 190×34 chữ 13, ảnh 32, tên 14, vai trò 11. Cuộn quá 24 px thì cách mép 8, cao 56, bo 16. Đổi thì phải đổi cả hai bên; có test đo ở sáu cỡ màn hình. Màn hình cảm ứng: ô tìm cao 44.
+- Thanh trên: logo, Tổng quan / Cộng đồng / Tin nhắn, tìm kiếm, chuông, tài khoản. Trong một cộng đồng có thêm thanh phụ (Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt). Các mục trên thanh hiện từ `xl`, thanh phụ từ `lg`; dưới `xl` dùng menu trượt.
 - Hỏi & Đáp, Diễn đàn: hai khung cuộn riêng. Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
 - Khối dùng chung ở `components/ui/kit.tsx`; thẻ cộng đồng `GroupCard`, ô soạn bài `Composer`, ô Markdown `Editor`, thanh thích/sao chép `PostActions`.
 

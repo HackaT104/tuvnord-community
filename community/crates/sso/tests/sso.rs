@@ -80,6 +80,7 @@ impl T {
     fn cfg(&self, mode: Mode, me: &str, me_id: &str) -> Config {
         Config {
             pool: self.pool(),
+            avatars: None,
             me_url: me.into(),
             me_id: me_id.into(),
             cookie: "lms_session".into(),
@@ -361,6 +362,7 @@ fn config_refuses_unsafe_addresses() {
             pool: PgPoolOptions::new()
                 .connect_lazy("postgres://x@127.0.0.1/x")
                 .unwrap(),
+            avatars: None,
             me_url: me.into(),
             me_id: "/id".into(),
             cookie: "lms_session".into(),
@@ -372,6 +374,7 @@ fn config_refuses_unsafe_addresses() {
     };
     let (me, l) = ("http://127.0.0.1:8080/api/v1/me", "https://lms.test/login");
     assert!(make(me, l, CALLBACK));
+    assert!(make(me, "https://lms.test/login?from=community", CALLBACK));
     assert!(!make("http://10.0.0.1/me", l, CALLBACK));
     assert!(!make("http://127.0.0.1.evil.test/me", l, CALLBACK));
     assert!(!make(me, "javascript:alert(1)", CALLBACK));

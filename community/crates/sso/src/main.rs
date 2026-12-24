@@ -1,7 +1,15 @@
 use std::{env, time::Duration};
 
 use community_sso::{Config, Mode, Sso, router};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::{PgPool, postgres::PgPoolOptions};
+
+fn pool(url: &str) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(2)
+        .acquire_timeout(Duration::from_secs(3))
+        .idle_timeout(Duration::from_secs(60))
+        .connect_lazy(url)
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -12,11 +20,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let var = |k: &str| env::var(k).map_err(|_| format!("thiếu biến {k}"));
     let or = |k: &str, d: &str| env::var(k).unwrap_or_else(|_| d.into());
     let sso = Sso::new(Config {
-        pool: PgPoolOptions::new()
-            .max_connections(2)
-            .acquire_timeout(Duration::from_secs(3))
-            .idle_timeout(Duration::from_secs(60))
-            .connect_lazy(&var("SSO_DATABASE_URL")?)?,
+        pool: pool(&var("SSO_DATABASE_URL")?)?,
+        avatars: env::var("AVATAR_DATABASE_URL")
+            .ok()
+            .map(|u| pool(&u))
+            .transpose()?,
         me_url: or("LMS_ME_URL", "http://127.0.0.1:8080/api/v1/me"),
         me_id: or("LMS_ME_ID_POINTER", "/user/profile/id"),
         cookie: or("LMS_COOKIE", "lms_session"),

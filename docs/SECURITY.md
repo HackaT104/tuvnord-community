@@ -69,3 +69,12 @@ Phạm vi và giới hạn như §5: tự rà mã và test trên dữ liệu gi�
 
 **Quét virus PDF (ADR-024):** quét hỏng, hết giờ hoặc bị dừng thì tệp vẫn khóa; vượt giới hạn giải nén (25 MB một tệp con, 100 MB tổng) hoặc có mật khẩu thì bị chặn; PDF 30 ngày gần nhất được quét lại mỗi đêm. Không bắt được virus quá mới hay đường dẫn lừa đảo trong PDF.
 **Còn mở:** triển khai và đo trình quét trên staging; tấn công từ nhiều IP phải chặn ở Caddy/tường lửa; tải tệp về chưa có giới hạn băng thông; độ trễ thu hồi quyền từ LMS (`PHASE4_PROGRESS.md` T8); pentest. LMS trả sai hàng loạt: đã có cơ chế tự dừng (ADR-023), cảnh báo mới ở mức log.
+
+## Ảnh đại diện dùng chung (ADR-028)
+| Rủi ro | Biện pháp (test ở `crates/sso/tests/avatar.rs`) |
+|---|---|
+| Trang khác đổi ảnh hộ | `PUT` bắt buộc `Sec-Fetch-Site: same-origin` và `application/json`; không bật CORS |
+| Đổi ảnh của người khác | chỉ lấy người dùng từ `/api/v1/me`; thân có trường lạ (như `user_id`) thì 400 |
+| Lộ cookie LMS | chỉ gửi tới 127.0.0.1; không ghi log ở cầu; Caddy `log_skip` |
+| Cầu bị chiếm | role `community_avatar` chỉ gọi được hai hàm, không đọc được bảng nào |
+| Gọi dồn dập | 120 lần xem, 20 lần đổi mỗi người mỗi phút; tối đa 32 câu hỏi LMS cùng lúc |

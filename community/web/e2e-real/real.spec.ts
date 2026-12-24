@@ -125,6 +125,13 @@ test("ảnh đại diện lưu trên máy chủ: người cùng cộng đồng t
   await expect(other.getByRole("heading", { name: TITLE })).toBeVisible();
   await expect(other.locator('article img[src*="12"]').first()).toBeVisible();
 
+  // Đổi ở nơi khác (LMS, thẻ khác) rồi quay lại thẻ đang mở: thấy ảnh mới, không cần tải lại trang.
+  const put = await page.request.put("/api/me/avatar", { data: { avatar: 21 }, headers: { origin: new URL(page.url()).origin } });
+  expect(put.status()).toBe(200);
+  for (const p of [page, other]) await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("radio", { name: "Ảnh số 21", exact: true })).toBeChecked();
+  await expect(other.locator('article img[src*="21"]').first()).toBeVisible();
+
   const { member_count } = (await (await other.request.get(`/api/communities/${A}`)).json()) as { member_count: number };
   expect(member_count).toBeGreaterThan(1);
   await other.goto("/groups");

@@ -100,4 +100,12 @@
 **Quyết định:** dịch vụ `community-sso` nhận đúng đường dẫn `/sso/authorize` trên tên miền LMS (một dòng `import` trong Caddy), hỏi `/api/v1/me` của LMS bằng cookie phiên của người dùng, rồi ghi mã dùng một lần. Thay phần "LMS viết trang `/sso/authorize`" của ADR-025; phần còn lại giữ nguyên.
 **Bảo mật:** chỉ hỏi LMS ở 127.0.0.1; không giữ hay ghi log cookie; role `community_sso` chỉ thêm và xóa được mã; từ chối fetch và iframe từ nội dung SCORM; mặc định `off`, mở theo danh sách.
 **Đã cân nhắc:** cookie chung cho `.tuvnordvn.com` ⇒ phải sửa LMS và mở rộng chỗ SCORM với tới được. Đọc thẳng bảng phiên của LMS ⇒ phải chép lại luật hết hạn và khóa. Community tự nhận mật khẩu LMS ⇒ thêm một nơi có thể lộ mật khẩu.
-**Đánh đổi:** phụ thuộc dạng JSON của `/api/v1/me`; LMS đổi thì đăng nhập mới bị từ chối (không cho nhầm người). Chưa có phiên LMS thì chuyển thẳng sang trang đăng nhập LMS; đăng nhập xong người dùng phải mở lại Community và bấm Đăng nhập lần nữa vì LMS chưa tự đưa về. Chưa có mục menu trong LMS.
+**Đánh đổi:** phụ thuộc dạng JSON của `/api/v1/me`; LMS đổi thì đăng nhập mới bị từ chối (không cho nhầm người). Chưa có phiên LMS thì chuyển thẳng sang trang đăng nhập LMS; trang đó đưa người dùng quay lại khi `LMS_LOGIN_URL` có `?from=community`.
+
+## ADR-028 — Ảnh đại diện dùng chung: Community lưu, LMS đọc và đổi qua `community-sso`
+**Bối cảnh:** chủ dự án muốn đổi ảnh ở bên nào thì bên kia cũng thấy; không ghi database LMS, không sửa `lms-api`; phần lớn tài khoản LMS chưa từng vào Community.
+**Quyết định:** thêm `GET`/`PUT /sso/avatar` và `GET /sso/avatars/1.webp`…`24.webp` vào `community-sso`. Người có tài khoản: `users.avatar` như cũ. Người chưa có: bảng tạm `lms_avatars` theo id LMS; trigger trên `users` chuyển sang lúc tài khoản được tạo rồi xóa dòng tạm. Ảnh nhúng trong chương trình từ đúng các tệp của giao diện.
+**Quyền:** role mới `community_avatar` chỉ gọi được hai hàm `lms_avatar_get` và `lms_avatar_set`, không đọc hay ghi thẳng bảng nào. Thiếu cấu hình thì ảnh trả 503, đăng nhập không bị ảnh hưởng.
+**Vì sao dùng trigger:** sau khi quay lui, mã cũ vẫn tạo tài khoản; trigger giúp ảnh chọn ở LMS không bị bỏ sót. Khóa theo người để đổi ảnh đúng lúc tài khoản đang được tạo không làm mất ảnh.
+**Đã cân nhắc:** tạo sẵn tài khoản Community khi đổi ảnh ⇒ thiếu tên và vai trò, sai số thành viên. `community-api` tự hỏi LMS ⇒ API phải nhận cookie LMS và biết `SSO_MODE`. Cầu gọi API bằng khóa nội bộ ⇒ thêm một bí mật và một đường vào không qua phiên.
+**Đánh đổi:** nội dung SCORM chạy cùng tên miền LMS nên có thể đổi ảnh của người đang xem (chỉ trong 24 ảnh, 20 lần/phút). Trình duyệt không gửi `Sec-Fetch-Site` (Safari trước 16.4) xem được ảnh nhưng không đổi được từ LMS.

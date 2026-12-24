@@ -52,3 +52,6 @@ Cần: gói phát hành, một bản sao lưu nằm NGOÀI máy (quyết định
 3. `restore.sh <thư mục sao lưu> --yes`. Mọi người phải đăng nhập lại.
 
 Bộ mẫu virus tự tải ngay sau lần triển khai đầu; trong lúc chờ, PDF mới bị khóa.
+
+## Ảnh đại diện dùng chung với LMS (ADR-028)
+Máy cài mới: `install.sh` tự tạo role và `/etc/community/avatar.env`. Máy cài từ trước migration 0016: sau `deploy.sh`, chạy một lần `sudo /opt/community/current/deploy/scripts/enable-avatar.sh`, rồi thêm khối `@community_avatar` trong `deploy/caddy/lms-sso.caddy` vào `/etc/community/lms-sso.caddy`, `caddy validate`, `systemctl reload caddy`. Ảnh trả 503 trong khi đăng nhập vẫn chạy: xem `journalctl -u community-sso`, thường là thiếu `avatar.env`.

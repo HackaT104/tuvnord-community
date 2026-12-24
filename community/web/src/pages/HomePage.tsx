@@ -109,7 +109,7 @@ function Hero({ title, children, action }: { title: string; children: React.Reac
     </section>
   );
 }
-const heroBtn = "inline-flex min-h-12 items-center gap-4 rounded-xl bg-white px-6 font-bold text-[#0038e5] hover:bg-[#dfe9ff]";
+const heroBtn = "inline-flex min-h-12 items-center gap-4 rounded-xl bg-white px-6 font-bold text-primary hover:bg-[#dfe9ff]";
 
 /** Dải hồ sơ. Chưa có cấp độ và điểm XP: LMS chưa cung cấp hai số này cho Community nên không hiện số giả. */
 function Profile({ id, name, items, h }: { id: string; name: string; items: MyCommunity[]; h: HighlightsData | null }) {

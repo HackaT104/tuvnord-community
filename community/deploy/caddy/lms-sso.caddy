@@ -1,7 +1,15 @@
-# Đặt MỘT dòng `import /etc/community/lms-sso.caddy` vào trong site của LMS. Đúng một đường dẫn đi sang cầu đăng nhập;
-# mọi đường dẫn khác của LMS như cũ. Bỏ dòng import là gỡ xong.
+# Đặt MỘT dòng `import /etc/community/lms-sso.caddy` vào trong site của LMS. Chỉ các đường dẫn ghi ở đây đi sang
+# community-sso; mọi đường dẫn khác của LMS như cũ. Bỏ dòng import là gỡ xong.
 handle /sso/authorize {
 	# Mã đăng nhập nằm trong header Location của phản hồi.
+	log_skip
+	reverse_proxy 127.0.0.1:8093
+}
+
+# Ảnh đại diện dùng chung (ADR-028): đọc, đổi, và đúng 24 tệp ảnh.
+@community_avatar path_regexp ^/sso/(avatar|avatars/([1-9]|1[0-9]|2[0-4])\.webp)$
+handle @community_avatar {
+	# Cookie phiên LMS đi kèm mọi yêu cầu này.
 	log_skip
 	reverse_proxy 127.0.0.1:8093
 }

@@ -9,7 +9,7 @@
   --tint: #dfe9ff;
   --text: #071333;
   --text-muted: #4b5972;
-  --primary: #0038e5;
+  --primary: #001fd2;
   --on-primary: #ffffff;
   --mine: #d8e6ff;
   --theirs: #f1f2f5;
@@ -54,6 +54,21 @@
 
 /* Thanh điều hướng kiểu kính như LMS. Nền trắng 84%: chữ phụ vẫn ≥ 4.5:1 dù phía sau là màu đen. */
 .glass { background: rgb(255 255 255 / 84%); border: 1px solid rgb(255 255 255 / 90%); box-shadow: 0 0 0 1px rgb(7 19 51 / 6%), 0 8px 24px rgb(7 19 51 / 10%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+
+/* Kích thước thanh điều hướng lấy đúng số đo của LMS (DESIGN_SYSTEM.md §4). Đổi ở đây thì phải đổi cả bên LMS.
+   --sb: từ lg phần cuộn nằm trong khung nội dung nên trang không có thanh cuộn như LMS; chừa chỗ đó ra để hai thanh cùng tâm. */
+.topbar {
+  --side: clamp(12px, 3vw, 32px); --top: clamp(12px, 1.6vw, 24px); --sb: 0px;
+  --w: min(84rem, 100% - var(--sb) - 2 * var(--side));
+  width: var(--w); margin: var(--top) 0 0 calc((100% - var(--sb) - var(--w)) / 2);
+  min-height: 64px; padding: 8px 12px 8px 20px; border-radius: 20px;
+  transition: margin 0.25s ease, top 0.25s ease, min-height 0.25s ease, padding 0.25s ease, border-radius 0.25s ease;
+}
+@media (max-width: 39.99rem) { .topbar { --side: 12px; min-height: 58px; padding: 4px 8px 4px 14px; border-radius: 16px; } }
+@media (min-width: 64rem) { .topbar[data-panes] { --sb: var(--scrollbar, 0px); } }
+.topbar[data-compact] { --top: 8px; min-height: 56px; padding-block: 4px; border-radius: 16px; }
+/* Thanh dính ở đầu màn hình: phần tử được focus bằng bàn phím không bị nó che. */
+@media (max-width: 63.99rem) { html { scroll-padding-top: 5.5rem; } }
 
 /* Hero: mảng xanh đậm cắt chéo đè lên ảnh (chỉ từ lg; mobile thì ảnh nằm trên, chữ nằm dưới). */
 .hero-panel { background: #001a80; color: #fff; }

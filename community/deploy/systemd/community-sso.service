@@ -9,6 +9,8 @@ StartLimitIntervalSec=0
 DynamicUser=yes
 Environment=RUST_LOG=info BIND=127.0.0.1:8093
 EnvironmentFile=/etc/community/sso.env
+# Chưa có tệp này thì ảnh đại diện trả 503, đăng nhập vẫn chạy (enable-avatar.sh).
+EnvironmentFile=-/etc/community/avatar.env
 ExecStart=/opt/community/current/bin/community-sso
 Restart=always
 RestartSec=3

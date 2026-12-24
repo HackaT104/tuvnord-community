@@ -22,3 +22,13 @@ GRANT INSERT (event_type, payload), SELECT (id) ON outbox TO community_scan;
 REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM community_app, community_worker;
 -- Bảng phiên bản migration: chỉ community_owner được ghi; API chỉ đọc để kiểm tra lúc khởi động.
 REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM community_app, community_worker;
+-- Ảnh đại diện từ LMS (ADR-028). Bảng tạm chỉ hàm của community_owner đụng tới.
+REVOKE ALL ON lms_avatars FROM community_app, community_worker;
+-- Máy cập nhật từ bản trước 0016 chưa có role này cho tới khi chạy enable-avatar.sh.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'community_avatar') THEN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO community_avatar', current_database());
+    GRANT USAGE ON SCHEMA public TO community_avatar;
+    GRANT EXECUTE ON FUNCTION lms_avatar_get(uuid), lms_avatar_set(uuid, smallint) TO community_avatar;
+  END IF;
+END $$;

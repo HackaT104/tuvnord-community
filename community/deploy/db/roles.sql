@@ -7,3 +7,5 @@ CREATE ROLE community_worker LOGIN NOSUPERUSER BYPASSRLS;              -- tác v
 CREATE ROLE community_search LOGIN NOSUPERUSER BYPASSRLS;
 -- Trình quét virus: xử lý tệp không tin cậy nên chỉ được đọc/ghi kết quả quét và báo sự kiện (xem grants.sql).
 CREATE ROLE community_scan LOGIN NOSUPERUSER BYPASSRLS;
+-- Ảnh đại diện từ LMS: chỉ gọi được hai hàm lms_avatar_get/lms_avatar_set, không đọc hay ghi thẳng bảng nào (xem grants.sql).
+CREATE ROLE community_avatar LOGIN NOSUPERUSER NOBYPASSRLS;

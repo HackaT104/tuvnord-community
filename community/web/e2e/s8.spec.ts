@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { schemeDifference } from "./pixels";
 
 const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -108,35 +108,101 @@ test("reflow 320px: không trang nào bị cuộn ngang (WCAG 1.4.10)", async ({
   }
 });
 
-test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi cỡ màn hình", async ({ page }) => {
+// Số đo của LMS ở zoom 100% (chủ dự án gửi): [cỡ màn hình, lề trái, cách mép trên, rộng, cao, bo góc].
+const LMS_BAR = [[375, 12, 12, 351, 58, 16], [768, 23.04, 12.29, 721.92, 64, 20], [1024, 30.72, 16.38, 962.56, 64, 20], [1280, 32, 20.48, 1216, 64, 20], [1440, 48, 23.04, 1344, 64, 20], [1920, 288, 24, 1344, 64, 20]] as const;
+const bar = (page: Page) => page.locator("header.topbar").evaluate((h) => { const r = h.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, radius: parseFloat(getComputedStyle(h).borderRadius) }; });
+
+test("thanh trên: cùng kích thước với LMS, một dòng, không tràn ở mọi cỡ màn hình", async ({ page }) => {
   await mockAll(page);
   await page.route("**/api/chat/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
+  await page.route("**/api/notifications/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", display_name: "Nguyễn Hoàng Thị Phương Quỳnh Anh", role: "super_admin" } }));
-  for (const width of [1024, 1280, 1439, 1440, 1535, 1536, 1920]) {
+  for (const [width, x, y, w, h, radius] of LMS_BAR) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
+    for (const url of ["/", "/c/c1", "/c/c1/chat"]) {
+      await page.goto(url);
+      await expect(page.getByRole("link", { name: "Thông báo, 120 chưa đọc" })).toBeVisible();
+      const at = `${width} ${url}`;
+      const b = await bar(page);
+      for (const [k, want] of Object.entries({ x, y, w, h, radius })) expect(Math.abs(b[k as keyof typeof b] - want), `${k} ở ${at}: ${JSON.stringify(b)}`).toBeLessThanOrEqual(1);
+      // Các khối trên thanh nằm trong thanh và không đè nhau.
+      const boxes = await page.locator("header.topbar").evaluate((e) => [...e.children].flatMap((c) => (c.children.length && c.tagName === "DIV" ? [...c.children] : [c])).map((c) => c.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.left, r.right]));
+      for (const [i, [l, r]] of boxes.entries()) { expect(l!, at).toBeGreaterThanOrEqual(i ? boxes[i - 1]![1]! - 0.5 : b.x); expect(r!, at).toBeLessThanOrEqual(b.x + b.w); }
+      if (url !== "/") expect((await page.locator("#main").boundingBox())!.y, `nội dung bị che ở ${at}`).toBeGreaterThanOrEqual(b.y + b.h);
+    }
     const nav = page.getByRole("navigation", { name: "Chính" });
+    await expect(nav).toBeVisible({ visible: width >= 1280 });
+    await expect(page.getByRole("button", { name: "Cộng đồng" })).toBeVisible({ visible: width < 1280 });
+    if (width < 1280) continue;
     await expect(nav.getByText("99+")).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Learning Portal" })).toHaveAttribute("href", "/auth/lms");
-    const m = await page.evaluate(() => { const h = document.querySelector("header")!; return [h.scrollWidth - h.clientWidth, h.offsetHeight]; });
-    expect(m[0], `tràn ở ${width}`).toBeLessThanOrEqual(0);
-    expect(m[1], `xuống dòng ở ${width}`).toBeLessThanOrEqual(70);
-    const [a, b] = [await nav.boundingBox(), await page.getByRole("search", { name: "Tìm nhanh" }).boundingBox()];
-    expect(a!.x + a!.width, `đè lên ô tìm kiếm ở ${width}`).toBeLessThanOrEqual(b!.x);
-    // Chữ không tràn khỏi khung menu, và Tab từ "Tin nhắn" tới được mục này với khung focus nhìn thấy.
-    expect(await nav.evaluate((e) => e.scrollWidth - e.clientWidth), `menu tràn ở ${width}`).toBeLessThanOrEqual(0);
     const lms = nav.getByRole("link", { name: "Learning Portal" });
-    expect((await lms.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; })), `chữ xuống dòng ở ${width}`).toBeLessThan(30);
+    await expect(lms).toHaveAttribute("href", "/auth/lms");
+    expect(await nav.evaluate((e) => e.scrollWidth - e.clientWidth), `menu tràn ở ${width}`).toBeLessThanOrEqual(0);
+    expect((await lms.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; })), `chữ xuống dòng ở ${width}`).toBeLessThan(25);
     await nav.getByRole("link", { name: /Tin nhắn/ }).focus();
     await page.keyboard.press("Tab");
     await expect(lms).toBeFocused();
     expect(await lms.evaluate((e) => { const c = getComputedStyle(e); return `${c.outlineStyle} ${c.outlineWidth}`; })).toBe("solid 2px");
   }
+  // Cỡ chữ và hình ở máy tính.
+  await page.goto("/");
+  const font = (l: Locator) => l.evaluate((e) => { const c = getComputedStyle(e); return `${c.fontSize} ${c.lineHeight} ${c.fontWeight}`; });
+  const top = page.locator("header.topbar");
+  expect(await font(top.getByText("Learning Community", { exact: true }))).toBe("14px 20px 500");
+  const on = top.getByRole("link", { name: "Tổng quan" }).locator("span");
+  expect(await font(on)).toBe("13px 19.5px 500");
+  expect(await on.evaluate((e) => { const c = getComputedStyle(e, "::after"); return [Math.round(parseFloat(c.width) - e.getBoundingClientRect().width), c.height]; })).toEqual([0, "2px"]);
+  const links = await top.getByRole("navigation").evaluate((n) => [...n.children].map((c) => c.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  for (let i = 1; i < links.length; i++) expect(links[i]![0]! - links[i - 1]![1]!).toBeCloseTo(24, 0);
+  expect((await top.getByAltText("TUV NORD").boundingBox())!.width).toBe(150);
+  const search = page.getByLabel("Tìm kiếm (phím tắt: /)");
+  expect(await search.boundingBox()).toMatchObject({ width: 190, height: 34 });
+  expect(await font(search)).toMatch(/^13px/);
+  expect(await font(top.getByText("Nguyễn Hoàng Thị Phương Quỳnh Anh", { exact: true }))).toBe("14px 20px 500");
+  expect(await font(top.getByText("Quản trị cấp cao"))).toMatch(/^11px .* 400$/);
+  expect(await top.getByRole("button", { name: /Tài khoản của/ }).locator("> :first-child").boundingBox()).toMatchObject({ width: 32, height: 32 });
+
   await page.setViewportSize({ width: 375, height: 700 });
   await page.getByRole("button", { name: "Cộng đồng" }).click();
   await expect(page.locator("#sidebar").getByRole("link", { name: "Learning Portal" })).toBeVisible();
   const left = (name: string) => page.locator("#sidebar").getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3)!); return r.getBoundingClientRect().left; });
   expect(Math.abs(await left("Learning Portal") - await left("Tìm kiếm")), "chữ thẳng hàng với mục có biểu tượng").toBeLessThanOrEqual(1);
+});
+
+test("thanh trên thu gọn khi cuộn quá 24px, kể cả khi chỉ một khung cuộn, và mở lại ở đầu trang", async ({ page }) => {
+  await mockAll(page);
+  await page.route(/\/api\/communities\/c1\/questions(\?.*)?$/, (r) => r.fulfill(ok({ items: Array.from({ length: 20 }, (_, i) => Q(i + 1)), next_cursor: null })));
+  for (const [width, url, x] of [[1440, "/", 700], [1440, "/c/c1", 200], [1024, "/c/c1", 200], [375, "/c/c1", 200], [375, "/", 200]] as const) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto(url);
+    await expect(page.getByLabel("Tài khoản").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const full = await bar(page);
+    await page.mouse.move(x, 450);
+    await page.mouse.wheel(0, 20);
+    await page.waitForTimeout(350);
+    expect(await bar(page), `chưa quá 24px ở ${width} ${url}`).toEqual(full);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => bar(page), { message: `thu gọn ở ${width} ${url}` }).toEqual({ ...full, y: 8, h: 56, radius: 16 });
+    if (width >= 1024 && url !== "/") expect((await page.locator("#main").boundingBox())!.y).toBeGreaterThanOrEqual(64);
+    await page.mouse.wheel(0, -1000);
+    await expect.poll(() => bar(page), { message: `mở lại ở ${width} ${url}` }).toEqual(full);
+  }
+});
+
+test.describe("màn hình cảm ứng", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("vùng bấm trên thanh ≥ 44px, chiều cao thanh không đổi", async ({ page }) => {
+    await mockAll(page);
+    for (const [width, h] of [[375, 58], [1280, 64]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await expect(page.getByLabel("Tài khoản").first()).toBeVisible();
+      expect((await bar(page)).h).toBe(h);
+      const small = await page.locator("header.topbar").evaluate((e) => [...e.querySelectorAll("a, button, input")].map((c) => [c.textContent, c.getBoundingClientRect()] as const).filter(([, r]) => r.width && (r.width < 44 || r.height < 44)).map(([t, r]) => `${t}: ${r.width}x${r.height}`));
+      expect(small).toEqual([]);
+    }
+  });
 });
 
 // LMS giả nhớ vị trí cuộn như ScrollRestoration của React Router: sessionStorage, khóa "default" khi tải trang từ ngoài vào.
@@ -191,7 +257,7 @@ test("thanh kính: chữ đạt tương phản AA dù phía sau là ảnh, mản
     const d = ctx.getImageData(0, 0, img.width, img.height).data;
     let min = 1;
     for (let i = 0; i < d.length; i += 4) min = Math.min(min, lum(d[i]!, d[i + 1]!, d[i + 2]!));
-    const muted = lum(0x4b, 0x59, 0x72), primary = lum(0, 0x38, 0xe5);
+    const muted = lum(0x4b, 0x59, 0x72), primary = lum(0, 0x1f, 0xd2);
     return (min + 0.05) / (Math.max(muted, primary) + 0.05);
   }, shot);
   expect(worst).toBeLessThan(15); // có nền đen thật phía sau, không phải nền trắng

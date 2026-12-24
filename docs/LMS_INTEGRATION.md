@@ -1,6 +1,6 @@
 # Tích hợp với LMS
 
-> **Đợt mở thử dùng `community-sso` (ADR-027):** không cần sửa mã LMS. Mục 2.3 và mục 7 chỉ dùng nếu sau này LMS tự viết trang `/sso/authorize`.
+> **Đợt mở thử dùng `community-sso` (ADR-027):** không cần sửa mã LMS. Mục 2.3 và mục 7 chỉ dùng nếu sau này LMS tự viết trang `/sso/authorize`. Ảnh đại diện dùng chung: mục 8.
 
 **Trạng thái:** Community đã chạy theo tài liệu này với LMS giả trên PostgreSQL thật. **Chưa** ai phía LMS xác nhận và mã LMS chưa được xem. Tài liệu này viết để gửi người phụ trách LMS.
 
@@ -131,3 +131,16 @@ Role mà LMS dùng để kết nối cần `USAGE` trên schema và `INSERT, DEL
 - [ ] `state` hoặc `challenge` thiếu, ngắn hơn 16 ký tự, có ký tự lạ ⇒ 400.
 - [ ] Thêm tham số địa chỉ lạ vào đường dẫn ⇒ vẫn chuyển về đúng địa chỉ trong cấu hình.
 - [ ] Mã không xuất hiện trong log của LMS và Caddy.
+
+## 8. Ảnh đại diện dùng chung (ADR-028)
+Ba địa chỉ trên tên miền LMS, do `community-sso` trả lời. Nhận diện bằng cookie `lms_session`; không nhận id người dùng.
+
+| Địa chỉ | Trả về |
+|---|---|
+| `GET /sso/avatar` | `200 {"avatar": 1..24 hoặc null}`, `Cache-Control: no-store` |
+| `PUT /sso/avatar`, thân `{"avatar": 1..24 hoặc null}`, `Content-Type: application/json` | `200 {"avatar": <giá trị mới>}` |
+| `GET /sso/avatars/1.webp` … `24.webp` | ảnh WebP, không cần đăng nhập, lưu đệm 1 ngày |
+
+Lỗi: JSON `{"code","message"}`, không chuyển hướng. `400` giá trị sai hoặc không phải JSON; `401` chưa đăng nhập LMS; `403` tài khoản bị khóa, ngoài `SSO_MODE`, hoặc gọi từ trang khác; `429` quá 120 lần xem hay 20 lần đổi mỗi phút (có `Retry-After`); `503` không hỏi được LMS hoặc database Community.
+
+Phía LMS: hỏi lại khi trang mở và khi thẻ hiện trở lại (`visibilitychange`, `focus`). Mọi câu trả lời khác 200, kể cả 404 và 502, đều hiện chữ cái đầu tên và ẩn mục "Đổi ảnh đại diện", không báo lỗi.

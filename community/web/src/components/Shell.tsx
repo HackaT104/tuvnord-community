@@ -45,9 +45,9 @@ function Bell() {
 
 function Logo() {
   return (
-    <Link to="/" aria-label="TUV NORD Learning Community" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-      <img src={logoBlue} alt="TUV NORD" width={480} height={73} className="h-auto w-24 sm:w-32 xl:w-36" />
-      <span className="text-sm leading-4 text-muted max-[359px]:hidden sm:text-lg sm:leading-7 lg:max-[1439px]:text-base lg:max-[1439px]:leading-5">Learning <br className="sm:hidden lg:max-[1439px]:inline" />Community</span>
+    <Link to="/" aria-label="TUV NORD Learning Community" className="flex min-h-11 shrink-0 items-center gap-2.5 sm:gap-3">
+      <img src={logoBlue} alt="TUV NORD" width={480} height={73} className="h-auto w-24 sm:w-[150px]" />
+      <span className="text-sm font-medium leading-4 text-muted max-[359px]:hidden sm:leading-5">Learning <br className="sm:hidden" />Community</span>
     </Link>
   );
 }
@@ -56,15 +56,15 @@ function GlobalSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement
   const nav = useNavigate();
   const m = useMatch("/c/:id/*");
   return (
-    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-32 lg:block xl:w-52 2xl:w-60" onSubmit={(e) => {
+    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-[190px] lg:block" onSubmit={(e) => {
       e.preventDefault();
       const q = new FormData(e.currentTarget).get("q");
       if (typeof q === "string" && q.trim()) void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`);
     }}>
       <label htmlFor="g-search" className="sr-only">Tìm kiếm (phím tắt: /)</label>
-      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="min-h-11 w-full rounded-full border border-border bg-white/60 py-2 pl-11 pr-3 xl:pr-10 hover:bg-white focus:bg-white text-sm placeholder:text-muted" />
-      <Icon name="search" className="pointer-events-none absolute left-3.5 top-3 h-5 w-5 text-muted" />
-      <kbd aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-soft px-2.5 font-sans text-xs leading-6 text-muted max-xl:hidden pointer-coarse:hidden">/</kbd>
+      <input id="g-search" ref={inputRef} name="q" maxLength={200} placeholder="Tìm kiếm" className="block h-[34px] w-full rounded-full border border-border bg-white/60 pl-9 pr-9 text-[13px] placeholder:text-muted hover:bg-white focus:bg-white pointer-coarse:h-11 pointer-coarse:pr-3" />
+      <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <kbd aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-soft px-2 font-sans text-xs leading-[22px] text-muted pointer-coarse:hidden">/</kbd>
     </form>
   );
 }
@@ -94,9 +94,9 @@ function Account({ id, name, role }: { id: string; name: string; role: string })
   const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-soft";
   return (
     <div ref={box} role="region" aria-label="Tài khoản" className="relative">
-      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? "account-menu" : undefined} onClick={() => setOpen((o) => !o)} className="flex min-h-11 items-center gap-2 rounded-full px-1 hover:bg-white/70">
-        <Initials id={id} name={name} /><span className="sr-only">Tài khoản của {name}</span>
-        <span aria-hidden="true" className="hidden max-w-40 px-1 text-left 2xl:block"><span className="block truncate text-[0.9375rem] leading-5">{name}</span>{ROLES[role] && <span className="block truncate text-xs text-muted">{ROLES[role]}</span>}</span><Icon name="down" className="h-4 w-4 max-sm:hidden" />
+      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? "account-menu" : undefined} onClick={() => setOpen((o) => !o)} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-1 hover:bg-white/70">
+        <Initials id={id} name={name} className="!h-8 !w-8 !text-xs" /><span className="sr-only">Tài khoản của {name}</span>
+        <span aria-hidden="true" className="hidden max-w-28 text-left xl:block min-[1440px]:max-w-40"><span className="block truncate text-sm font-medium leading-5">{name}</span>{ROLES[role] && <span className="block truncate text-[11px] leading-[14px] text-muted">{ROLES[role]}</span>}</span><Icon name="down" className="h-4 w-4 max-sm:hidden" />
       </button>
       {open && (
         <div id="account-menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg">
@@ -142,13 +142,13 @@ function MainNav({ unread }: { unread: number }) {
     ["/messages", "Tin nhắn", msg],
   ] as const;
   return (
-    <nav aria-label="Chính" className="hidden self-stretch whitespace-nowrap lg:flex lg:gap-1 xl:gap-2 min-[1440px]:gap-5">
+    <nav aria-label="Chính" className="hidden gap-6 self-stretch whitespace-nowrap text-[13px] font-medium leading-[19.5px] xl:flex">
       {items.map(([to, text, on]) => (
-        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-2 text-[0.9375rem] xl:px-3 xl:text-base font-medium after:absolute after:inset-x-2 after:bottom-3 after:h-0.5 xl:after:inset-x-3 ${on ? "text-primary after:bg-primary" : "text-muted hover:text-text"}`}>
-          {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
+        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`flex items-center gap-2 ${on ? "text-primary" : "text-muted hover:text-text"}`}>
+          <span className={on ? "relative after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:bg-primary" : ""}>{text}</span>{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
         </Link>
       ))}
-      <a href="/auth/lms" target="_blank" rel="noopener" className="flex items-center px-2 text-[0.9375rem] font-medium text-muted hover:text-text xl:px-3 xl:text-base">Learning Portal</a>
+      <a href="/auth/lms" target="_blank" rel="noopener" className="flex items-center text-muted hover:text-text">Learning Portal</a>
     </nav>
   );
 }
@@ -202,6 +202,49 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
   );
 }
 
+/**
+ * Thu gọn thanh trên khi đã cuộn quá 24px, dù cuộn cả trang hay một khung trong nội dung (khung cuộn sau cùng quyết định). Đổi trang thì về như đầu.
+ * - Chỉ tính sau khi người dùng chạm vào trang: khung chat tự cuộn xuống cuối lúc mở.
+ * - Thanh thấp đi thì khung cao lên, nên khung chỉ cuộn được một chút thì bỏ qua; nếu không nó bật qua bật lại.
+ * - Trong chat chỉ thu, không mở lại: đầu khung tin là lúc tải tin cũ, không phải đầu trang.
+ */
+function useCompact(main: React.RefObject<HTMLElement | null>, path: string, chat: boolean): boolean {
+  const [at, setAt] = useState<string | null>(null);
+  useEffect(() => {
+    let used = false;
+    let last: Element | null = null;
+    const use = () => { used = true; };
+    const scroll = (e: Event) => {
+      const el = e.target instanceof Element ? e.target : document.documentElement;
+      if (!used || (el !== document.documentElement && (!main.current?.contains(el) || el.matches("textarea, [role=listbox]")))) return;
+      if (el !== last && el.scrollHeight - el.clientHeight < 96) return;
+      last = el;
+      if (el.scrollTop > 24) setAt(path); else if (!chat) setAt(null);
+    };
+    const inputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+    inputs.forEach((t) => document.addEventListener(t, use, { passive: true, capture: true }));
+    document.addEventListener("scroll", scroll, { passive: true, capture: true });
+    return () => { inputs.forEach((t) => document.removeEventListener(t, use, { capture: true })); document.removeEventListener("scroll", scroll, { capture: true }); };
+  }, [main, path, chat]);
+  return at === path;
+}
+
+/** Bề rộng thanh cuộn của máy (0 trên điện thoại và macOS mặc định), đổi theo mức zoom. */
+function useScrollbarWidth(bar: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const measure = () => {
+      const box = document.createElement("div");
+      box.className = "invisible absolute h-10 w-10 overflow-y-scroll";
+      document.body.append(box);
+      bar.current?.style.setProperty("--scrollbar", `${box.offsetWidth - box.clientWidth}px`);
+      box.remove();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [bar]);
+}
+
 export function Shell({ me, children }: { me: MeResult | null; children: React.ReactNode }) {
   const [communities, setCommunities] = useState<CommunitiesResult | null>(null);
   const [open, setOpen] = useState(false);
@@ -218,6 +261,9 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const chat = useMatch("/c/:id/chat/*") !== null;
   // Trang chủ: thanh kính nổi đè lên ảnh đầu trang, nội dung cuộn bên dưới nó.
   const home = loc.pathname === "/";
+  const bar = useRef<HTMLElement>(null);
+  const compact = useCompact(mainRef, loc.pathname, chat);
+  useScrollbarWidth(bar);
 
   useEffect(() => {
     if (!authed) return;
@@ -261,21 +307,21 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
         Bỏ qua đến nội dung chính
       </a>
       <div className={`relative flex flex-col ${authed ? `lg:h-dvh lg:min-h-[34rem] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
-        <header className={`glass z-20 flex min-h-14 shrink-0 items-center gap-1 rounded-[1.5rem] px-2 sm:gap-2 sm:px-4 lg:min-h-[4.25rem] lg:gap-4 xl:gap-6 xl:px-6 ${home ? "absolute inset-x-2 top-2 lg:inset-x-4 lg:top-3 xl:inset-x-8" : "relative mx-2 mt-2 lg:mx-4 lg:mt-3 xl:mx-8"}`}>
+        <header ref={bar} data-panes={authed || undefined} data-compact={compact || undefined} className={`glass topbar z-20 flex shrink-0 items-center gap-1 sm:gap-2 lg:gap-4 xl:gap-6 ${home ? "fixed left-0 top-0" : "sticky top-(--top)"}`}>
           {authed && (
-            <button ref={menuRef} type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls={open ? "sidebar" : undefined} onClick={() => setOpen((o) => !o)}>
+            <button ref={menuRef} type="button" className={`${iconBtn} -ml-2.5 xl:hidden`} aria-expanded={open} aria-controls={open ? "sidebar" : undefined} onClick={() => setOpen((o) => !o)}>
               <Icon name="menu" className="h-6 w-6" /><span className="sr-only">Cộng đồng</span>
             </button>
           )}
           <Logo />
-          {authed && <div className="flex flex-1 self-stretch lg:justify-center"><MainNav unread={unread} /></div>}
+          {authed && <div className="flex flex-1 justify-center self-stretch"><MainNav unread={unread} /></div>}
           {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><Bell /><Account id={me.me.id} name={me.me.display_name} role={me.me.role} /></div>
             : me?.state === "anonymous" ? <Button asChild className="ml-auto max-sm:px-3"><a href="/auth/login" aria-label="Đăng nhập bằng tài khoản LMS">Đăng nhập</a></Button> : null}
         </header>
         {authed && open && (
           <>
-            <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
-            <div id="sidebar" className="fixed inset-y-0 left-0 z-40 w-[19rem] max-w-[90vw] overflow-y-auto bg-surface pt-2 lg:hidden">
+            <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/50 xl:hidden" onClick={() => setOpen(false)} />
+            <div id="sidebar" className="fixed inset-y-0 left-0 z-40 w-[19rem] max-w-[90vw] overflow-y-auto bg-surface pt-2 xl:hidden">
               <div className="flex justify-end px-3"><button type="button" className={iconBtn} onClick={() => { setOpen(false); menuRef.current?.focus(); }}><Icon name="close" /><span className="sr-only">Đóng menu</span></button></div>
               <Drawer communities={communities} unread={unread} onNavigate={() => setOpen(false)} />
             </div>

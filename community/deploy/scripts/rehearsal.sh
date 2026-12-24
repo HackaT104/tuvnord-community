@@ -71,7 +71,7 @@ ports
 sha256sum /etc/community/* >"$W/etc1"
 "${INSTALL[@]}" >/dev/null
 that "chạy lại không đổi bí mật hay cấu hình" sha256sum --quiet -c "$W/etc1"
-eq "$(find /etc/community -name '*.env' -perm 600 -user root | wc -l)" 3 "3 tệp bí mật chỉ root đọc được"
+eq "$(find /etc/community -name '*.env' -perm 600 -user root | wc -l)" 4 "4 tệp bí mật chỉ root đọc được"
 eq "$(grep -c "import /etc/community" /etc/caddy/Caddyfile)" 1 "chỉ một dòng import trong Caddyfile"
 eq "$(ss -Hltn 'sport = :5433' | awk '{print $4}' | sort -u | paste -sd' ')" 127.0.0.1:5433 "PostgreSQL chỉ nghe trong máy"
 
@@ -150,10 +150,38 @@ systemctl restart community-sso
 sleep 2
 eq "$(sso sai)" "303 https://$L/login" "chưa đăng nhập LMS thì được chuyển tới trang đăng nhập LMS, không có mã"
 eq "$(sso "$(awk '$1=="hocvien1" {print $2}' "$W/logins")")" "403 " "ngoài nhóm thử thì không vào được"
+# Ảnh đại diện từ LMS; $1 = cookie phiên, còn lại là tham số curl. In mã HTTP rồi thân.
+avatar() { local c="$1"; shift; curl -s -w ' %{http_code}' -H "Cookie: lms_session=$c" -H 'Sec-Fetch-Site: same-origin' "$@" "https://$L/sso/avatar"; }
+choose() { avatar "$1" -X PUT -H 'Content-Type: application/json' -d "{\"avatar\":$2}"; }
+eq "$(avatar "$LMSPW")" '{"avatar":null} 200' "chưa vào Community lần nào: chưa có ảnh"
+eq "$(choose "$LMSPW" 12)" '{"avatar":12} 200' "đổi được ảnh từ LMS khi chưa có tài khoản Community"
+eq "$(choose "$LMSPW" 25 | tail -c 3) $(choose "$LMSPW" '"abc"' | tail -c 3) $(avatar sai | tail -c 3)" "400 400 401" "giá trị sai và chưa đăng nhập bị từ chối"
+eq "$(avatar "$(awk '$1=="hocvien1" {print $2}' "$W/logins")" | tail -c 3)" 403 "ngoài nhóm thử thì không dùng được ảnh"
+eq "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Cookie: lms_session=$LMSPW" -H 'Sec-Fetch-Site: cross-site' -H 'Content-Type: application/json' -d '{"avatar":1}' "https://$L/sso/avatar")" 403 "trang khác không đổi được ảnh"
+N=0
+for i in $(seq 24); do
+  curl -sf -D "$W/h" -o "$W/anh" "https://$L/sso/avatars/$i.webp"
+  if grep -qi '^content-type: image/webp' "$W/h" && grep -qi '^cache-control: public, max-age=86400' "$W/h" &&
+    cmp -s "$W/anh" "$(find /opt/community/current/web/assets -name "avatar-$(printf %02d "$i")-*.webp")"; then N=$((N + 1)); fi
+done
+eq "$N" 24 "đủ 24 ảnh, đúng số thứ tự như giao diện Community"
+# Tắt cầu: đường dẫn nào đi sang cầu thì 502, còn lại do LMS trả lời.
+systemctl stop community-sso
+via() { local p; for p in "$@"; do curl -s -o /dev/null -w '%{http_code} ' "https://$L$p"; done; }
+eq "$(via /sso/authorize /sso/avatar /sso/avatars/1.webp /sso/avatars/24.webp)" "502 502 502 502 " "đúng các đường dẫn đã khai đi sang cầu"
+eq "$(via /sso/avatars/0.webp /sso/avatars/25.webp /sso/avatars/01.webp /sso/avatars/ /sso/avatarx /sso/avatar/x /sso/khac)" "404 404 404 404 404 404 404 " "không mở cả /sso/*"
+systemctl start community-sso
+sleep 2
 R="$(sso "$LMSPW")"
 eq "${R%%\?*}" "303 $SITE/auth/callback" "đã đăng nhập LMS thì được chuyển thẳng vào Community"
 curl -sf -b "$W/sso" -c "$W/sso" -o /dev/null "${R#303 }"
 eq "$(curl -s -b "$W/sso" "$SITE/api/me" | jq -r .display_name)" "Học viên Thử 2" "đúng người, không hỏi mật khẩu lần nào"
+ME2="$(curl -s -b "$W/sso" "$SITE/api/me" | jq -r .id)"
+shown() { curl -s -b "$W/sso" "$SITE/api/avatars?ids=$ME2" | jq -r '.[0].avatar'; }
+eq "$(shown)" 12 "lần đầu vào Community thấy đúng ảnh đã chọn ở LMS"
+curl -sf -o /dev/null -b "$W/sso" -X PUT -H "Origin: $SITE" -H 'Content-Type: application/json' -d '{"avatar":7}' "$SITE/api/me/avatar"
+eq "$(avatar "$LMSPW")" '{"avatar":7} 200' "đổi ở Community thì LMS thấy"
+eq "$(choose "$LMSPW" 9) $(shown)" '{"avatar":9} 200 9' "đổi ở LMS thì Community thấy"
 eq "$(curl -s -o /dev/null -w '%{http_code}' "https://$L/healthz")" 200 "các đường dẫn khác của LMS như cũ"
 ps -o rss= -C community-sso
 
@@ -164,10 +192,24 @@ eq "$(cat "$B/files")" "$(find /var/lib/community/uploads -type f | wc -l)" "đ�
 ask "Câu hỏi sau khi sao lưu"
 
 step "Nâng cấp"
+# Máy cài từ bản trước 0016: chưa có role và tệp avatar.env.
+rm /etc/community/avatar.env
+psqlc -d community -c "DROP OWNED BY community_avatar" -c "DROP ROLE community_avatar"
 repack B true
+sha256sum /etc/community/* >"$W/etc2"
 "$CUR/deploy.sh" "$DIR/community-B.tar.gz"
 eq "$(running)" B "đang chạy B"
 eq "$(status /api/me)" 200 "phiên đăng nhập còn nguyên"
+sleep 2
+R="$(sso "$LMSPW")"
+eq "$(avatar "$LMSPW" | tail -c 3) ${R%% *}" "503 303" "chưa cấp quyền: ảnh báo 503, đăng nhập vẫn chạy"
+"$CUR/enable-avatar.sh"
+"$CUR/enable-avatar.sh"
+sleep 2
+eq "$(avatar "$LMSPW")" '{"avatar":9} 200' "cấp quyền xong: ảnh đã chọn còn nguyên"
+eq "$(choose "$LMSPW" 3) $(shown)" '{"avatar":3} 200 3' "đổi được ảnh sau khi cập nhật"
+that "cập nhật không đổi tệp cấu hình đang có" sha256sum --quiet -c "$W/etc2"
+eq "$(stat -c '%a %U' /etc/community/avatar.env)" "600 root" "avatar.env chỉ root đọc được"
 T="$(find /var/backups/community -maxdepth 1 -name '*truoc-B')"
 that "có bản sao lưu trước khi nâng cấp" test -s "$T/db.dump"
 eq "$(find "$T/uploads" -type f -links 1 | wc -l)" 0 "tệp cũ dùng chung chỗ với bản sao lưu trước"

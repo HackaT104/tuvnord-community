@@ -1,8 +1,10 @@
 //! Cầu đăng nhập: dùng phiên LMS có sẵn (cookie) để vào Community mà không sửa mã LMS.
 //!
-//! Chạy sau Caddy, ở đúng MỘT đường dẫn trên tên miền LMS (`/sso/authorize`) nên trình duyệt gửi kèm cookie phiên LMS.
+//! Chạy sau Caddy, ở vài đường dẫn cố định trên tên miền LMS (`/sso/authorize`, và ảnh đại diện ở `avatar.rs`) nên trình duyệt gửi kèm cookie phiên LMS.
 //! Hỏi `GET /api/v1/me` của LMS xem phiên đó là ai (LMS tự kiểm hạn, thu hồi, khóa), rồi ghi mã dùng một lần vào
 //! `community_export.sso_codes`. Không đọc mật khẩu, không đọc bảng phiên của LMS, không giữ hay ghi log cookie.
+mod avatar;
+
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use axum::{
@@ -17,10 +19,13 @@ use http_body_util::{BodyExt, Limited};
 use lms_contract::code_hash;
 use serde::Deserialize;
 use sqlx::PgPool;
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 const ME_TIMEOUT: Duration = Duration::from_secs(5);
 const ME_MAX_BYTES: usize = 1024 * 1024;
+/// Số câu hỏi LMS cùng lúc. Trang LMS nào cũng hỏi ảnh đại diện nên phải có trần; quá thì chờ trong hạn 5 giây.
+const ME_PARALLEL: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
@@ -60,6 +65,8 @@ impl Mode {
 pub struct Config {
     /// Role chỉ thêm/xóa được mã đăng nhập (deploy/lms/community_export.sql).
     pub pool: PgPool,
+    /// Database Community, role `community_avatar`. None = ảnh đại diện trả 503, đăng nhập vẫn chạy.
+    pub avatars: Option<PgPool>,
     /// `http://127.0.0.1:8080/api/v1/me`
     pub me_url: String,
     /// Vị trí id người dùng trong JSON trả về (RFC 6901), LMS hiện tại: `/user/profile/id`.
@@ -75,11 +82,15 @@ pub struct Sso {
     me: Uri,
     /// Nơi bắt đầu lại từ đầu với state mới.
     restart: String,
+    asking: Semaphore,
+    limiter: avatar::Limiter,
 }
 
 enum Who {
     User(Uuid),
     Anonymous,
+    /// LMS nhận ra phiên nhưng từ chối (403).
+    Locked,
 }
 
 impl Sso {
@@ -117,6 +128,8 @@ impl Sso {
             restart: format!("{origin}/auth/login"),
             me,
             cfg,
+            asking: Semaphore::new(ME_PARALLEL),
+            limiter: Default::default(),
         })
     }
 
@@ -125,13 +138,17 @@ impl Sso {
         let Some(session) = cookie(h, &self.cfg.cookie) else {
             return Ok(Who::Anonymous);
         };
-        let (status, body) = tokio::time::timeout(ME_TIMEOUT, self.ask(h, session))
-            .await
-            .map_err(|_| "quá 5 giây")?
-            .map_err(|e| e.to_string())?;
+        let (status, body) = tokio::time::timeout(ME_TIMEOUT, async {
+            let _slot = self.asking.acquire().await?;
+            self.ask(h, session).await
+        })
+        .await
+        .map_err(|_| "quá 5 giây")?
+        .map_err(|e| e.to_string())?;
         match status {
             StatusCode::OK => {}
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Ok(Who::Anonymous),
+            StatusCode::UNAUTHORIZED => return Ok(Who::Anonymous),
+            StatusCode::FORBIDDEN => return Ok(Who::Locked),
             s => return Err(format!("LMS trả {s}")),
         }
         let v: serde_json::Value =
@@ -250,7 +267,7 @@ fn page(st: StatusCode, title: &str, body: &str) -> Response {
         st,
         Html(format!(
             r#"<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<style>body{{font:17px/1.5 system-ui,sans-serif;color:#071333;background:#f8f7f5;margin:0;padding:12vh 20px}}main{{max-width:30rem;margin:auto;background:#fff;border:1px solid #d9dfe8;border-radius:12px;padding:28px}}h1{{font-size:24px;margin:0 0 8px}}a{{display:block;text-align:center;padding:12px;border-radius:8px;margin-top:12px;font-weight:600;color:#0038e5;border:1px solid #0038e5;text-decoration:none}}a.p{{background:#0038e5;color:#fff}}</style>
+<style>body{{font:17px/1.5 system-ui,sans-serif;color:#071333;background:#f8f7f5;margin:0;padding:12vh 20px}}main{{max-width:30rem;margin:auto;background:#fff;border:1px solid #d9dfe8;border-radius:12px;padding:28px}}h1{{font-size:24px;margin:0 0 8px}}a{{display:block;text-align:center;padding:12px;border-radius:8px;margin-top:12px;font-weight:600;color:#001fd2;border:1px solid #001fd2;text-decoration:none}}a.p{{background:#001fd2;color:#fff}}</style>
 <main><h1>{title}</h1>{body}</main></html>"#
         )),
     )
@@ -294,9 +311,8 @@ async fn authorize(s: &Sso, q: &Start, h: &HeaderMap) -> Response {
             tracing::error!(error = %e, "không hỏi được LMS phiên này là ai");
             return busy(StatusCode::BAD_GATEWAY);
         }
-        // Chưa có phiên LMS: sang thẳng trang đăng nhập LMS. LMS chưa biết đưa người dùng quay lại,
-        // nên đăng nhập xong họ mở lại Community và bấm Đăng nhập lần nữa.
-        Ok(Who::Anonymous) => return see_other(&s.cfg.login_url),
+        // Chưa có phiên LMS: sang thẳng trang đăng nhập LMS; quay lại Community là việc của trang đó (LMS_LOGIN_URL).
+        Ok(Who::Anonymous | Who::Locked) => return see_other(&s.cfg.login_url),
         Ok(Who::User(u)) => u,
     };
     if !s.cfg.mode.allows(user) {
@@ -334,6 +350,8 @@ async fn handler(State(s): State<Arc<Sso>>, Query(q): Query<Start>, h: HeaderMap
 pub fn router(s: Sso) -> Router {
     Router::new()
         .route("/sso/authorize", get(handler))
+        .route("/sso/avatar", get(avatar::get).put(avatar::put))
+        .route("/sso/avatars/{file}", get(avatar::image))
         .route("/healthz", get(async || "ok"))
         .with_state(Arc::new(s))
 }

@@ -42,6 +42,22 @@ migrate() { # $1 = thư mục bản phát hành
   # shellcheck disable=SC1091
   (set -a; . "$ETC/migrate.env"; set +a; exec "$1/bin/community-migrate")
 }
+# Đặt mật khẩu mới và trả địa chỉ kết nối. Mật khẩu đi qua stdin, không nằm trên dòng lệnh.
+url() {
+  local p
+  p="$(openssl rand -hex 24)"
+  echo "ALTER ROLE $1 PASSWORD '$p';" | sql
+  echo "postgres://$1:$p@127.0.0.1:5433/$DB"
+}
+# Quyền của community-sso trên database Community: chỉ gọi hai hàm đọc và đổi ảnh đại diện (quyền cấp trong db/grants.sql).
+avatar_env() {
+  local u
+  [ ! -s "$ETC/avatar.env" ] || return 0
+  [ -n "$(sql -c "SELECT 1 FROM pg_roles WHERE rolname='community_avatar'")" ] ||
+    sql -c "CREATE ROLE community_avatar LOGIN NOSUPERUSER NOBYPASSRLS"
+  u="$(url community_avatar)"
+  echo "AVATAR_DATABASE_URL=$u" >"$ETC/avatar.env.new" && mv "$ETC/avatar.env.new" "$ETC/avatar.env"
+}
 # Số dòng của các bảng chính, để đối chiếu bản sao lưu với bản khôi phục.
 counts() {
   for t in users communities memberships questions answers topics posts comments chat_messages attachments; do

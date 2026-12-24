@@ -159,3 +159,6 @@ Một hàng mỗi tệp; nội dung tệp nằm trên đĩa. `target_kind`/`targ
 
 ## Bổ sung migration 0015
 `users.avatar` (1–24, NULL = chữ tắt tên): số thứ tự trong bộ ảnh dựng sẵn của giao diện, không nhận ảnh tải lên. Đồng bộ LMS không ghi cột này và không có gì gửi về LMS. `GET /api/avatars` chỉ trả ảnh của người ở chung (hoặc từng ở chung) một cộng đồng đang mở với người xem. `member_count` của cộng đồng đếm lúc đọc: membership còn hạn và tài khoản `active`, gồm cả người chỉ đọc. Thêm ảnh vào bộ thì sửa CHECK này, `services::avatar::COUNT` và `web/src/assets/avatars` cùng lúc.
+
+## Bổ sung migration 0016
+`lms_avatars(lms_user_id, avatar)`: ảnh người dùng chọn ở LMS khi chưa có tài khoản Community (ADR-028). Trigger `users_take_lms_avatar` chuyển sang `users.avatar` lúc tài khoản được tạo và xóa dòng tạm, nên mỗi người chỉ có một nơi lưu. Role ứng dụng không đọc được bảng này; `community_avatar` chỉ gọi được `lms_avatar_get`, `lms_avatar_set`. Chỉ thêm, không sửa cột cũ, nên bản trước 0016 vẫn chạy. Dữ liệu cá nhân mới: id LMS và một số từ 1 đến 24, giữ tới khi người đó vào Community hoặc bỏ ảnh.
