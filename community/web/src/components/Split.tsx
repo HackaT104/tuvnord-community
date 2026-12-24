@@ -7,7 +7,7 @@ import { Cover } from "@/components/Initials";
 import { useCommunities, useOpened } from "@/components/Shell";
 import { Button } from "@/components/ui/button";
 import { cardCls, h2Cls, Stats } from "@/components/ui/kit";
-import { describe } from "@/lib/labels";
+import { describe, members } from "@/lib/labels";
 import { QuestionList } from "@/pages/CommunityPage";
 import { TopicList } from "@/pages/ForumPages";
 
@@ -67,7 +67,7 @@ function Overview({ id, forum }: { id: string; forum: boolean }) {
         <section aria-labelledby="c-name" className={`${cardCls} overflow-hidden`}>
           <Cover community={c} className="h-32 w-full lg:h-44" />
           <div className="flex flex-wrap items-center gap-4 p-5">
-            <div className="min-w-0 flex-1 basis-52"><h2 id="c-name" className="break-words text-xl font-bold leading-snug">{c.name}</h2><p className="mt-0.5 text-sm text-muted">{describe(c)}</p></div>
+            <div className="min-w-0 flex-1 basis-52"><h2 id="c-name" className="break-words text-xl font-bold leading-snug">{c.name}</h2><p className="mt-0.5 text-sm text-muted">{members(c.member_count)} · {describe(c)}</p></div>
             <Button asChild variant="secondary"><Link to={`/c/${id}/chat`}><Icon name="chat" />Vào phòng trò chuyện</Link></Button>
           </div>
         </section>

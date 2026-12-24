@@ -106,3 +106,29 @@ test("Kiểm duyệt: Lan báo cáo câu trả lời của Mai → Mai gỡ → 
   await page.goto(questionUrl);
   await expect(page.getByText("Dùng ma trận")).toHaveCount(0);
 });
+
+test("ảnh đại diện lưu trên máy chủ: người cùng cộng đồng thấy ảnh, số thành viên khớp dữ liệu", async ({ browser }) => {
+  const lan = await browser.newContext();
+  const mai = await browser.newContext();
+  await as(lan, 1);
+  await as(mai, 2);
+  const page = await lan.newPage();
+  await page.goto("/me/avatar");
+  await page.getByRole("radio", { name: "Ảnh số 12", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Lưu ảnh đại diện" }).click();
+  await expect(page.getByText("Đã lưu ảnh đại diện.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Ảnh số 12", exact: true })).toBeChecked();
+
+  const other = await mai.newPage();
+  await other.goto(questionUrl);
+  await expect(other.getByRole("heading", { name: TITLE })).toBeVisible();
+  await expect(other.locator('article img[src*="12"]').first()).toBeVisible();
+
+  const { member_count } = (await (await other.request.get(`/api/communities/${A}`)).json()) as { member_count: number };
+  expect(member_count).toBeGreaterThan(1);
+  await other.goto("/groups");
+  await expect(other.getByText(`${member_count} thành viên`).first()).toBeVisible();
+  await lan.close();
+  await mai.close();
+});

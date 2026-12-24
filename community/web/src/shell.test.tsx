@@ -5,8 +5,8 @@ import App from "./App";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
 const COMMS = [
-  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO 27001", role: "member", access: "full" },
-  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "moderator", access: "full" },
+  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO 27001", role: "member", access: "full", member_count: 1204 },
+  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "moderator", access: "full", member_count: 1204 },
 ];
 function mock(extra: (u: string, init?: RequestInit) => Response | undefined = () => undefined) {
   const f = vi.fn(async (u: string, init?: RequestInit) => {
@@ -14,6 +14,7 @@ function mock(extra: (u: string, init?: RequestInit) => Response | undefined = (
     if (x) return x;
     if (u === "/api/me") return json({ id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" });
     if (u === "/api/communities") return json(COMMS);
+    if (u.startsWith("/api/avatars?")) return json([]);
     if (u.startsWith("/api/notifications/unread-count")) return json({ unread_count: 0 });
     if (u.includes("/moderation-settings")) return json({ message: "x" }, 403);
     if (u.startsWith("/api/feed/highlights")) return json({ hot: [], tags: [], contributors: [], stats: { questions: 0, topics: 0, replies: 0 } });
@@ -69,6 +70,12 @@ describe("khung ứng dụng", () => {
     }
     localStorage.clear();
   });
+  it("thẻ cộng đồng hiện số thành viên từ máy chủ", async () => {
+    window.history.pushState({}, "", "/groups");
+    mock();
+    render(<App />);
+    expect(await screen.findAllByText("1.204 thành viên")).toHaveLength(2);
+  });
   it("trang cộng đồng: lọc theo tên không cần gõ dấu", async () => {
     window.history.pushState({}, "", "/groups");
     mock((u) => (u === "/api/communities" ? json([...COMMS, { ...COMMS[0], id: "c3", name: "Đánh giá rủi ro" }, { ...COMMS[0], id: "c4", name: "ESG" }]) : undefined));
@@ -76,23 +83,37 @@ describe("khung ứng dụng", () => {
     await userEvent.type(await screen.findByLabelText("Lọc theo tên"), "danh gia");
     expect(within(screen.getByRole("list", { name: "Các cộng đồng" })).getAllByRole("link").map((x) => x.textContent)).toEqual(["Đánh giá rủi ro"]);
   });
-  it("ảnh đại diện: chọn, lưu trên trình duyệt, dùng ngay ở thanh trên; bỏ chọn thì về chữ tắt", async () => {
+  it("ảnh đại diện: hiện ảnh đang lưu, chỉ gửi khi bấm Lưu, lỗi thì giữ ảnh cũ, bỏ được về chữ tắt", async () => {
     window.history.pushState({}, "", "/me/avatar");
-    mock();
+    let fail = false;
+    const puts: unknown[] = [];
+    mock((u, init) => {
+      if (u === "/api/avatars?ids=u1") return json([{ user_id: "u1", avatar: 3 }]);
+      if (u !== "/api/me/avatar") return undefined;
+      puts.push(JSON.parse(init?.body as string));
+      return fail ? json({ message: "Máy chủ bận" }, 503) : json(puts.at(-1));
+    });
     render(<App />);
     expect(await screen.findAllByRole("radio")).toHaveLength(24);
-    expect(screen.getByText(/chỉ lưu trên trình duyệt này/)).toBeInTheDocument();
     const account = screen.getByLabelText("Tài khoản");
-    expect(account.querySelector("img")).toBeNull();
+    await vi.waitFor(() => expect(screen.getByRole("radio", { name: "Ảnh số 3" })).toBeChecked());
+    const old = account.querySelector("img")?.src;
+    expect(old).toBeTruthy();
+    const save = () => screen.getByRole("button", { name: "Lưu ảnh đại diện" });
+    fail = true;
     await userEvent.click(screen.getByRole("radio", { name: "Ảnh số 7" }));
-    expect(localStorage.getItem("avatar:u1")).toBeNull(); // chưa bấm Lưu
-    await userEvent.click(screen.getByRole("button", { name: "Lưu ảnh đại diện" }));
-    expect(localStorage.getItem("avatar:u1")).toBe("07");
-    expect(account.querySelector("img")).not.toBeNull();
+    expect(puts).toEqual([]);
+    await userEvent.click(save());
+    expect(await screen.findByText("Máy chủ bận")).toBeInTheDocument();
+    expect(account.querySelector("img")?.src).toBe(old);
+    fail = false;
+    await userEvent.click(save());
+    expect(await screen.findByText("Đã lưu ảnh đại diện.")).toBeInTheDocument();
+    expect(account.querySelector("img")?.src).not.toBe(old);
     await userEvent.click(screen.getByRole("button", { name: "Dùng chữ tắt" }));
-    await userEvent.click(screen.getByRole("button", { name: "Lưu ảnh đại diện" }));
-    expect(localStorage.getItem("avatar:u1")).toBeNull();
-    expect(account.querySelector("img")).toBeNull();
+    await userEvent.click(save());
+    await vi.waitFor(() => expect(account.querySelector("img")).toBeNull());
+    expect(puts).toEqual([{ avatar: 7 }, { avatar: 7 }, { avatar: null }]);
   });
   it("đăng xuất gọi POST /api/logout", async () => {
     const f = mock((u, init) => (u === "/api/logout" && init?.method === "POST" ? new Response(null, { status: 204 }) : undefined));

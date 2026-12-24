@@ -698,6 +698,65 @@
         ]
       }
     },
+    "/api/avatars": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "operationId": "list_avatars",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "path",
+            "description": "Id người dùng cách nhau bằng dấu phẩy, tối đa 50.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bỏ qua người chưa chọn ảnh hoặc không chung cộng đồng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserAvatar"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/categories/{id}/topics": {
       "post": {
         "tags": [
@@ -4209,6 +4268,61 @@
         ]
       }
     },
+    "/api/me/avatar": {
+      "put": {
+        "tags": [
+          "identity"
+        ],
+        "operationId": "set_my_avatar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/moderation/{kind}/{id}": {
       "post": {
         "tags": [
@@ -7073,6 +7187,22 @@
           }
         }
       },
+      "AvatarBody": {
+        "type": "object",
+        "required": [
+          "avatar"
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–24; `null` = dùng chữ tắt tên. Phải có mặt: thiếu trường thì báo lỗi chứ không xóa ảnh."
+          }
+        }
+      },
       "CategoryView": {
         "type": "object",
         "required": [
@@ -7947,7 +8077,8 @@
           "slug",
           "name",
           "role",
-          "access"
+          "access",
+          "member_count"
         ],
         "properties": {
           "access": {
@@ -7960,6 +8091,11 @@
           },
           "kind": {
             "type": "string"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số người đang vào được cộng đồng này (còn hạn, tài khoản không bị khóa), gồm cả người chỉ đọc."
           },
           "name": {
             "type": "string"
@@ -8194,6 +8330,13 @@
           "created_at"
         ],
         "properties": {
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "actor_name": {
             "type": [
               "string",
@@ -9173,6 +9316,24 @@
           "unread_count": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "UserAvatar": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "avatar"
+        ],
+        "properties": {
+          "avatar": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1–24"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

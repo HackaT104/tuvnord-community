@@ -28,8 +28,8 @@ describe("App", () => {
   });
   it("liệt kê cộng đồng của tôi với vai trò và trạng thái chỉ đọc", async () => {
     mockFetch(200, { id: "1", display_name: "An", role: "learner" }, [
-      { id: "a", kind: "global", slug: "global", name: "Cộng đồng chung", role: "member", access: "full" },
-      { id: "b", kind: "course", slug: "c", name: "Khóa ISO 27001", role: "moderator", access: "readonly" },
+      { id: "a", kind: "global", slug: "global", name: "Cộng đồng chung", role: "member", access: "full", member_count: 1204 },
+      { id: "b", kind: "course", slug: "c", name: "Khóa ISO 27001", role: "moderator", access: "readonly", member_count: 1204 },
     ]);
     render(<App />);
     expect((await screen.findAllByText("Cộng đồng chung")).length).toBeGreaterThan(0);

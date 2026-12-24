@@ -5,7 +5,7 @@ import App from "@/App";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
 const item = (id: string, extra: object = {}) => ({ kind: "question", id, community_id: "c1", community_name: "Khóa ISO", author_id: "u", author_name: "Bình", title: `Bài ${id}`, excerpt: "<b>trích</b>", tags: [], score: 1, reply_count: 2, has_accepted_answer: false, closed: false, activity_at: "", created_at: "", ...extra });
-const comm = (id: string, access = "full") => ({ id, kind: "course", slug: id, name: `Khóa ${id}`, role: "member", access });
+const comm = (id: string, access = "full") => ({ id, kind: "course", slug: id, name: `Khóa ${id}`, role: "member", access, member_count: 1204 });
 
 function mock(comms: object[], feed: (u: string) => Response, extra: (u: string, i?: RequestInit) => Response | undefined = () => undefined) {
   const f = vi.fn(async (u: string, i?: RequestInit) => {

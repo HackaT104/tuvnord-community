@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_avatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories/{id}/topics": {
         parameters: {
             query?: never;
@@ -596,6 +612,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_my_avatar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moderation/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -1072,6 +1104,13 @@ export interface components {
             /** Format: int32 */
             width?: number | null;
         };
+        AvatarBody: {
+            /**
+             * Format: int32
+             * @description 1–24; `null` = dùng chữ tắt tên. Phải có mặt: thiếu trường thì báo lỗi chứ không xóa ảnh.
+             */
+            avatar: number | null;
+        };
         CategoryView: {
             /** Format: uuid */
             id: string;
@@ -1366,6 +1405,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             kind: string;
+            /**
+             * Format: int64
+             * @description Số người đang vào được cộng đồng này (còn hạn, tài khoản không bị khóa), gồm cả người chỉ đọc.
+             */
+            member_count: number;
             name: string;
             /** @description member | expert | moderator | admin */
             role: string;
@@ -1435,6 +1479,8 @@ export interface components {
             unread_count: number;
         };
         NotificationView: {
+            /** Format: uuid */
+            actor_id?: string | null;
             actor_name?: string | null;
             /** Format: uuid */
             community_id: string;
@@ -1749,6 +1795,15 @@ export interface components {
         UnreadCount: {
             /** Format: int64 */
             unread_count: number;
+        };
+        UserAvatar: {
+            /**
+             * Format: int32
+             * @description 1–24
+             */
+            avatar: number;
+            /** Format: uuid */
+            user_id: string;
         };
         VoteBody: {
             /**
@@ -2254,6 +2309,45 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_avatars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id người dùng cách nhau bằng dấu phẩy, tối đa 50. */
+                ids: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bỏ qua người chưa chọn ảnh hoặc không chung cộng đồng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAvatar"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4519,6 +4613,45 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_my_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvatarBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

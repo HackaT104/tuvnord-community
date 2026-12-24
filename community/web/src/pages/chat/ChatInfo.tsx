@@ -5,7 +5,7 @@ import { Cover, Initials } from "@/components/Initials";
 import { cardCls } from "@/components/ui/kit";
 import type { ChatMessage, MyCommunity } from "@/lib/api";
 import { fileUrl, type FileRef } from "@/lib/files";
-import { describe } from "@/lib/labels";
+import { describe, members } from "@/lib/labels";
 import { scanText, useScan } from "@/lib/scan";
 
 /** Tệp nằm trong HTML đã được máy chủ sanitize. DOMParser không chạy script và không tải ảnh. */
@@ -37,7 +37,7 @@ function FileRow({ f }: { f: FileRef }) {
   );
 }
 
-/** Khung bên phải. Danh sách thành viên và kho tệp chưa có API, nên chỉ tổng hợp từ các tin đang tải và ghi rõ như vậy. */
+/** Khung bên phải. Danh sách tên thành viên và kho tệp chưa có API, nên chỉ tổng hợp từ các tin đang tải và ghi rõ như vậy. */
 export function ChatInfo({ community, items, onClose }: { community: MyCommunity; items: ChatMessage[]; onClose: () => void }) {
   const files = useMemo(() => filesOf(items), [items]);
   const people = useMemo(() => [...new Map(items.map((m) => [m.author_id, m.author_name])).entries()], [items]);
@@ -46,7 +46,7 @@ export function ChatInfo({ community, items, onClose }: { community: MyCommunity
       <div className="mb-2 flex justify-end xl:hidden"><button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-soft"><Icon name="close" /><span className="sr-only">Đóng thông tin</span></button></div>
       <Cover community={community} className="aspect-[2.3/1] w-full rounded-xl" />
       <h2 className="mt-4 break-words text-xl font-bold leading-snug"><Link to={`/c/${community.id}`} className="hover:text-primary">{community.name}</Link></h2>
-      <p className="mt-1 text-sm text-muted">{describe(community)}</p>
+      <p className="mt-1 text-sm text-muted">{members(community.member_count)} · {describe(community)}</p>
       <div className="mt-5 border-t border-border pt-4">
         <h3 className="font-bold">Người tham gia</h3>
         <p className="text-xs text-muted">Trong các tin đang hiện</p>

@@ -45,10 +45,9 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 | Trong mẫu | Hiện tại | Cần gì |
 |---|---|---|
 | Level, XP | thay bằng số câu hỏi, thảo luận, trả lời | LMS cung cấp điểm và cấp độ |
-| Số thành viên, chồng ảnh thành viên | loại cộng đồng và vai trò | thêm trường vào API cộng đồng |
+| Chồng ảnh thành viên | số thành viên thật, không có ảnh | API danh sách thành viên |
 | Upcoming events | không hiện | bảng và API sự kiện |
 | Our experts | "Thành viên tích cực" (số liệu thật 30 ngày) | API danh sách người có vai trò chuyên gia |
-| Lưu ảnh đại diện | chỉ trên trình duyệt đang dùng, có ghi rõ | cột ảnh đại diện và API cập nhật |
 | Đổi tóc, mắt, trang phục | không làm | bộ ảnh tách lớp; ảnh của kit là hình phẳng |
 | Tin nhắn riêng, tab All/Direct/Groups | không hiện | chưa thuộc phạm vi đã duyệt |
 | Explore, My Learning, Events trên thanh trên | không hiện | địa chỉ các trang tương ứng trên LMS |

@@ -19,19 +19,27 @@ export function AvatarPage() {
 function Studio({ id, name }: { id: string; name: string }) {
   const nav = useNavigate();
   const saved = useAvatar(id)?.key ?? null;
-  const [pick, setPick] = useState<string | null>(saved);
+  // undefined = chưa đụng tới: theo ảnh đang lưu, kể cả khi nó tải về sau.
+  const [mine, setMine] = useState<string | null | undefined>();
+  const pick = mine === undefined ? saved : mine;
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const choose = (k: string | null) => { setPick(k); setNote(null); };
+  const choose = (k: string | null) => { setMine(k); setNote(null); };
   const random = () => {
     const rest = AVATARS.filter((a) => a.key !== pick);
     choose(rest[Math.floor(Math.random() * rest.length)]?.key ?? null);
   };
-  const save = () => setNote(saveAvatar(id, pick) ? { ok: true, text: "Đã lưu trên trình duyệt này." } : { ok: false, text: "Trình duyệt không cho lưu. Hãy thử tắt chế độ ẩn danh." });
+  const save = async () => {
+    setBusy(true);
+    const r = await saveAvatar(id, pick);
+    setBusy(false);
+    setNote(r.ok ? { ok: true, text: "Đã lưu ảnh đại diện." } : { ok: false, text: r.message });
+  };
   const url = AVATARS.find((a) => a.key === pick)?.url;
   return (
     <section aria-labelledby="av-title" className="mx-auto max-w-[1280px] px-3 py-6 sm:px-4 lg:px-8">
       <h1 id="av-title" className={h1Cls}>Ảnh đại diện</h1>
-      <p className="mt-1 text-sm text-muted">Lựa chọn hiện chỉ lưu trên trình duyệt này. Người khác vẫn thấy chữ tắt tên của bạn.</p>
+      <p className="mt-1 text-sm text-muted">Mọi người trong các cộng đồng của bạn sẽ thấy ảnh này cạnh tên bạn.</p>
       <div className="mt-5 grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className={`${cardCls} flex flex-col items-center justify-center gap-5 p-6`}>
           {url ? <img src={url} alt={`Xem trước: ảnh số ${Number(pick)}`} className="h-44 w-44 rounded-full object-cover lg:h-56 lg:w-56" />
@@ -58,7 +66,7 @@ function Studio({ id, name }: { id: string; name: string }) {
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
         <p role="status" className={`mr-auto text-sm font-medium ${note?.ok === false ? "text-danger" : "text-success"}`}>{note?.text}</p>
         <Button type="button" variant="secondary" onClick={() => void nav("/")}>{note?.ok ? "Xong" : "Hủy"}</Button>
-        <Button type="button" disabled={pick === saved} onClick={save}>Lưu ảnh đại diện</Button>
+        <Button type="button" disabled={busy || pick === saved} onClick={() => void save()}>Lưu ảnh đại diện</Button>
       </div>
     </section>
   );

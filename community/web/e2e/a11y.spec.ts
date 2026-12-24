@@ -7,8 +7,8 @@ for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.route("**/api/communities", (r) =>
         r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([
-          { id: "a", kind: "global", slug: "global", name: "Cộng đồng chung", role: "member", access: "full" },
-          { id: "b", kind: "course", slug: "c", name: "Khóa ISO 27001", role: "moderator", access: "readonly" },
+          { id: "a", kind: "global", slug: "global", name: "Cộng đồng chung", role: "member", access: "full", member_count: 1204 },
+          { id: "b", kind: "course", slug: "c", name: "Khóa ISO 27001", role: "moderator", access: "readonly", member_count: 1204 },
         ]) }),
       );
       await page.route("**/api/me", (r) =>

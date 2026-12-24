@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const ME = { id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" };
 const COMMS = [
-  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO/IEC 27001 – Quản lý an toàn thông tin", role: "moderator", access: "full" },
-  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "member", access: "readonly" },
+  { id: "c1", kind: "course", slug: "iso", name: "Khóa ISO/IEC 27001 – Quản lý an toàn thông tin", role: "moderator", access: "full", member_count: 1204 },
+  { id: "c2", kind: "organization", slug: "abc", name: "Công ty ABC", role: "member", access: "readonly", member_count: 1204 },
 ];
 const TAGS = [{ id: "t1", slug: "iso27001", name: "ISO 27001" }, { id: "t2", slug: "rui-ro", name: "Đánh giá rủi ro" }];
 const Q = (i: number, extra: object = {}) => ({ id: `q${i}`, author_id: "u2", author_name: "Trần Văn Bình", title: `Làm thế nào để đánh giá rủi ro tài sản thông tin số ${i}?`, status: "open", score: i, answer_count: i, has_accepted_answer: i === 1, tags: TAGS, last_activity_at: "2026-03-01T00:00:00Z", created_at: "2026-03-01T00:00:00Z", ...extra });
@@ -24,6 +24,7 @@ async function mockAll(page: Page) {
   const r = (re: RegExp | string, body: unknown, status = 200) => page.route(re, (x) => x.fulfill(status === 200 ? ok(body) : { status, body: "{}" }));
   await r("**/api/me", ME);
   await r("**/api/communities", COMMS);
+  await r(/\/api\/avatars\?.*/, [{ user_id: "u2", avatar: 7 }]);
   await r("**/api/notifications/unread-count", { unread_count: 2 });
   await r(/\/api\/notifications(\?.*)?$/, NOTES);
   await r(/\/api\/communities\/c1\/questions(\?.*)?$/, { items: [Q(1), Q(2), Q(3, { status: "closed" })], next_cursor: "x" });
@@ -51,7 +52,7 @@ async function mockAll(page: Page) {
 const PAGES: [string, string, string][] = [
   ["Trang chủ", "/", "Bảng tin số 1: phạm vi ISMS"],
   ["Tất cả cộng đồng", "/groups", "Công ty ABC"],
-  ["Ảnh đại diện", "/me/avatar", "chỉ lưu trên trình duyệt này"],
+  ["Ảnh đại diện", "/me/avatar", "sẽ thấy ảnh này cạnh tên bạn"],
   ["Hỏi & Đáp", "/c/c1", "Làm thế nào để đánh giá rủi ro tài sản thông tin số 1?"],
   ["Đặt câu hỏi", "/c/c1/ask", "Đăng câu hỏi"],
   ["Chi tiết câu hỏi", "/q/q1", "Dùng ma trận"],

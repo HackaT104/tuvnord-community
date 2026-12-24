@@ -1,6 +1,7 @@
 //! Use case của Community. Phụ thuộc: domain (policy thuần) + store (DB).
 pub mod answers;
 pub mod attachments;
+pub mod avatar;
 pub mod chat;
 pub mod chat_events;
 pub mod comments;

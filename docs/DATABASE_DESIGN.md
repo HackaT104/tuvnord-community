@@ -156,3 +156,6 @@ Một hàng mỗi tệp; nội dung tệp nằm trên đĩa. `target_kind`/`targ
 ## Bổ sung migration 0013
 `attachments` thêm `scan` (`pending`, `clean`, `infected`, `encrypted`, `unscannable`; mặc định `pending`), `scan_detail` (tên mẫu ClamAV, chỉ để điều tra), `scanned_at` (lần thử gần nhất), `scan_attempts`, `file_gone` (tệp bị chặn đã xóa khỏi đĩa, hàng giữ lại). Ảnh cũ thành `clean`, PDF cũ vào hàng chờ. Role mới `community_scan` chỉ đọc vài cột của `attachments`, ghi kết quả quét và thêm sự kiện vào `outbox`.
 **Lưu ý:** bảng có `FORCE ROW LEVEL SECURITY` thì lệnh sửa dữ liệu trong migration không trúng hàng nào và không báo lỗi; phải bỏ FORCE rồi bật lại trong cùng migration.
+
+## Bổ sung migration 0015
+`users.avatar` (1–24, NULL = chữ tắt tên): số thứ tự trong bộ ảnh dựng sẵn của giao diện, không nhận ảnh tải lên. Đồng bộ LMS không ghi cột này và không có gì gửi về LMS. `GET /api/avatars` chỉ trả ảnh của người ở chung (hoặc từng ở chung) một cộng đồng đang mở với người xem. `member_count` của cộng đồng đếm lúc đọc: membership còn hạn và tài khoản `active`, gồm cả người chỉ đọc. Thêm ảnh vào bộ thì sửa CHECK này, `services::avatar::COUNT` và `web/src/assets/avatars` cùng lúc.

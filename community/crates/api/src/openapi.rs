@@ -19,7 +19,7 @@ impl Modify for Security {
 #[derive(OpenApi)]
 #[openapi(
     info(title = "TÜV NORD Learning Community API", version = "0.1.0"),
-    paths(crate::healthz, crate::readyz, crate::session::me, crate::session::logout, crate::qa::list, crate::qa::create, crate::qa::get_one, crate::qa::update, crate::qa::delete, crate::qa::revisions,
+    paths(crate::healthz, crate::readyz, crate::session::me, crate::avatars::set_mine, crate::avatars::list, crate::session::logout, crate::qa::list, crate::qa::create, crate::qa::get_one, crate::qa::update, crate::qa::delete, crate::qa::revisions,
         crate::answers::list, crate::answers::create, crate::answers::update, crate::answers::delete, crate::answers::revisions,
         crate::comments::list_question, crate::comments::list_answer, crate::comments::create_question, crate::comments::create_answer, crate::comments::delete,
         crate::votes::vote_question, crate::votes::vote_answer, crate::votes::my_votes, crate::votes::accept, crate::votes::unaccept,
@@ -35,7 +35,7 @@ impl Modify for Security {
         crate::communities::list, crate::communities::get_one),
     components(schemas(services::attachments::AttachmentView, services::attachments::ScanState, crate::ws::WsTicket, crate::chat::NewChannel, crate::chat::EditChannel, crate::chat::NewChatTopic, crate::chat::EditChatTopic, crate::chat::ChatBody, crate::chat::MuteState, crate::chat::ReadBody, crate::chat::ChatUnread,
         services::chat::ChannelView, services::chat::ChatTopicView, services::chat::ChatTopicPage, services::chat::ChatMessageView, services::chat::ReactionView, services::chat::ChatMessagePage, services::chat::ReadState,
-        crate::error::ApiError, crate::session::MeResponse, crate::qa::NewQuestion, crate::qa::EditQuestion, crate::qa::DeleteBody, crate::answers::NewAnswer, crate::comments::NewComment, crate::votes::VoteBody, crate::votes::AcceptBody, crate::votes::NewTag,
+        crate::error::ApiError, crate::session::MeResponse, crate::avatars::AvatarBody, services::avatar::UserAvatar, crate::qa::NewQuestion, crate::qa::EditQuestion, crate::qa::DeleteBody, crate::answers::NewAnswer, crate::comments::NewComment, crate::votes::VoteBody, crate::votes::AcceptBody, crate::votes::NewTag,
         crate::forum::NewCategory, crate::forum::NewTopic, crate::forum::NewPost, crate::forum::EditPost, crate::forum::ModerateTopic,
         services::feed::FeedItem, services::feed::FeedPage, services::feed::HotDiscussion, services::feed::PopularTag, services::feed::Contributor, services::feed::Highlights, services::feed::FeedStats, services::feed::LastReply,
         services::forum::CategoryView, services::forum::TopicSummary, services::forum::TopicPage, services::forum::TopicView, services::forum::PostView, services::forum::PostPage, services::forum::LikeResult, services::forum::TopicState,

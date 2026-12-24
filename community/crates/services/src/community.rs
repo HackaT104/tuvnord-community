@@ -363,7 +363,7 @@ fn tracing_warn(e: &LmsError) {
     tracing::warn!(error = ?e, "lms introspect failed");
 }
 
-#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub struct MyCommunity {
     pub id: Uuid,
     pub kind: String,
@@ -373,6 +373,8 @@ pub struct MyCommunity {
     pub role: String,
     /// full | readonly
     pub access: String,
+    /// Số người đang vào được cộng đồng này (còn hạn, tài khoản không bị khóa), gồm cả người chỉ đọc.
+    pub member_count: i64,
 }
 
 /// Điều kiện "cộng đồng của tôi" ($1 = người xem; bí danh m = memberships, c = communities). Dùng chung để không nơi nào
@@ -388,49 +390,32 @@ macro_rules! my_communities_from {
 pub(crate) use my_communities_from;
 
 const MY_COMMUNITIES_SQL: &str = concat!(
-    "SELECT c.id, c.kind, c.slug, c.name, m.role, m.access ",
+    "SELECT c.id, c.kind, c.slug, c.name, m.role, m.access,
+       (SELECT count(*) FROM memberships o JOIN users u ON u.id = o.user_id AND u.status = 'active'
+        WHERE o.community_id = c.id AND (o.valid_to IS NULL OR o.valid_to > now())) AS member_count ",
     my_communities_from!()
 );
 
 pub async fn list_mine(db: &Db, user_id: Uuid) -> Result<Vec<MyCommunity>, ServiceError> {
     let mut tx = db.begin_as(user_id).await?;
-    let rows: Vec<(Uuid, String, String, String, String, String)> = sqlx::query_as(&format!(
+    let rows = sqlx::query_as(&format!(
         "{MY_COMMUNITIES_SQL} ORDER BY (c.kind = 'global') DESC, c.name"
     ))
     .bind(user_id)
     .fetch_all(&mut *tx)
     .await?;
     tx.rollback().await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, kind, slug, name, role, access)| MyCommunity {
-            id,
-            kind,
-            slug,
-            name,
-            role,
-            access,
-        })
-        .collect())
+    Ok(rows)
 }
 
 /// 404 nếu không phải thành viên (gộp "không tồn tại" và "không có quyền").
 pub async fn get_mine(db: &Db, user_id: Uuid, id: Uuid) -> Result<MyCommunity, ServiceError> {
     let mut tx = db.begin_as(user_id).await?;
-    let row: Option<(Uuid, String, String, String, String, String)> =
-        sqlx::query_as(&format!("{MY_COMMUNITIES_SQL} AND c.id = $2"))
-            .bind(user_id)
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let row = sqlx::query_as(&format!("{MY_COMMUNITIES_SQL} AND c.id = $2"))
+        .bind(user_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
     tx.rollback().await?;
-    row.map(|(id, kind, slug, name, role, access)| MyCommunity {
-        id,
-        kind,
-        slug,
-        name,
-        role,
-        access,
-    })
-    .ok_or(ServiceError::NotFound)
+    row.ok_or(ServiceError::NotFound)
 }

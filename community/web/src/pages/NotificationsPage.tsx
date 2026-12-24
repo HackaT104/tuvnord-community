@@ -74,7 +74,7 @@ function Inbox({ unreadOnly, setUnreadOnly }: { unreadOnly: boolean; setUnreadOn
           <ul className={`${cardCls} mt-5 divide-y divide-border overflow-hidden`}>
             {page.items.map((n) => (
               <li key={n.id} className={`relative flex items-start gap-3 px-4 py-3.5 hover:bg-soft ${n.read ? "" : "bg-tint/50"}`}>
-                <Initials id={n.actor_name ?? n.community_id} name={n.actor_name ?? "TÜV NORD"} />
+                <Initials id={n.actor_id ?? n.community_id} person={!!n.actor_id} name={n.actor_name ?? "TÜV NORD"} />
                 <div className="min-w-0 flex-1">
                   <Link to={link(n)} className={`break-words leading-snug after:absolute after:inset-0 ${n.read ? "" : "font-semibold"}`} onClick={() => markRead(n.id)}>{describe(n)}</Link>
                   <p className="mt-0.5 text-xs text-muted">{relativeTime(n.created_at)}{!n.read && <span className="font-medium text-primary"> · Chưa đọc</span>}</p>

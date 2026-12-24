@@ -613,6 +613,7 @@ pub struct NotificationView {
     #[serde(rename = "type")]
     pub kind: String,
     pub community_id: Uuid,
+    pub actor_id: Option<Uuid>,
     pub actor_name: Option<String>,
     /// question | topic | chat_topic
     pub object_kind: String,
@@ -664,7 +665,7 @@ pub async fn list(
     let mut tx = db.begin_as(user).await?;
     let ids = eligible(&mut tx, user).await?;
     let mut items: Vec<NotificationView> = sqlx::query_as(&format!(
-        "SELECT n.id, n.type, n.community_id, a.display_name AS actor_name, n.object_kind, n.object_id,
+        "SELECT n.id, n.type, n.community_id, a.id AS actor_id, a.display_name AS actor_name, n.object_kind, n.object_id,
                 COALESCE(q.title, t.title, ct.title, '') AS title, n.count, (n.read_at IS NOT NULL) AS read, n.created_at::text AS created_at
          {N_FROM} WHERE {N_WHERE} AND (NOT $3 OR n.read_at IS NULL) AND ($4::bigint IS NULL OR n.id < $4)
          ORDER BY n.id DESC LIMIT $5"

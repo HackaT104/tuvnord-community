@@ -14,7 +14,7 @@ export function initials(name: string, person = true): string {
 }
 /** Người: hình tròn (ảnh đã chọn, không thì chữ tắt). Kênh, chủ đề: hình vuông bo góc. Luôn có tên bằng chữ bên cạnh nên ẩn với trình đọc màn hình. */
 export function Initials({ id, name, square = false, person = !square, className = "" }: { id: string; name: string; square?: boolean; person?: boolean; className?: string }) {
-  const avatar = useAvatar(person ? id : "");
+  const avatar = useAvatar(person ? id : null);
   const box = `h-10 w-10 shrink-0 ${person ? "rounded-full" : "rounded-lg"} ${className}`;
   if (avatar) return <img src={avatar.url} alt="" className={`object-cover ${box}`} />;
   return <span aria-hidden="true" className={`flex items-center justify-center text-sm font-semibold tone-solid ${tone(id)} ${box}`}>{initials(name, person)}</span>;
