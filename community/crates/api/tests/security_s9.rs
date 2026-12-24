@@ -237,9 +237,14 @@ async fn api_responses_are_not_cacheable_and_not_sniffable() {
             Some("https://evil.example"),
         ),
         ("GET", "/auth/login".to_string(), None, None),
+        ("GET", "/auth/lms".to_string(), None, None),
         ("GET", "/healthz".to_string(), None, None),
     ] {
         let (st, h, _) = send(&e.app, req(m, &uri, cookie, origin)).await;
+        if uri == "/auth/lms" {
+            assert_eq!(st, StatusCode::SEE_OTHER);
+            assert_eq!(h[header::LOCATION], "https://lms.test/");
+        }
         assert_eq!(
             h.get("x-content-type-options").map(|v| v.to_str().unwrap()),
             Some("nosniff"),

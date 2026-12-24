@@ -102,6 +102,7 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/auth/login", get(sso::login))
+        .route("/auth/lms", get(sso::lms_home))
         .route("/auth/callback", get(sso::callback))
         .route("/api/me", get(session::me))
         .route("/api/me/avatar", axum::routing::put(avatars::set_mine))

@@ -56,6 +56,20 @@ pub async fn login(
     Ok(resp)
 }
 
+/// Nút "Vào LMS": tới trang chủ của LMS, suy ra từ địa chỉ đăng nhập nên không cần thêm cấu hình.
+pub async fn lms_home(State(s): State<AppState>) -> Result<Redirect, AppError> {
+    let u: axum::http::Uri = s
+        .lms_authorize_url
+        .parse()
+        .map_err(|_| AppError::NotFound)?;
+    match (u.scheme_str(), u.authority()) {
+        (Some(scheme @ ("https" | "http")), Some(host)) => {
+            Ok(Redirect::to(&format!("{scheme}://{host}/")))
+        }
+        _ => Err(AppError::NotFound),
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Callback {
     code: String,

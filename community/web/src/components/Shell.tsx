@@ -45,9 +45,9 @@ function Bell() {
 
 function Logo() {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+    <Link to="/" aria-label="TÜV NORD Learning Community" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
       <img src={logoBlue} alt="TÜV NORD" width={480} height={73} className="h-auto w-24 sm:w-32" />
-      <span className="border-l border-border-strong pl-2.5 max-[359px]:hidden text-base leading-7 sm:pl-3 sm:text-xl">Learning</span>
+      <span className="border-l border-border-strong pl-2.5 text-sm leading-4 max-[359px]:hidden sm:pl-3 sm:text-lg sm:leading-7 lg:max-[1439px]:text-base lg:max-[1439px]:leading-5">Learning <br className="sm:hidden lg:max-[1439px]:inline" />Community</span>
     </Link>
   );
 }
@@ -56,7 +56,7 @@ function GlobalSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement
   const nav = useNavigate();
   const m = useMatch("/c/:id/*");
   return (
-    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-52 lg:block xl:w-72" onSubmit={(e) => {
+    <form role="search" aria-label="Tìm nhanh" className="relative hidden w-40 lg:block xl:w-56" onSubmit={(e) => {
       e.preventDefault();
       const q = new FormData(e.currentTarget).get("q");
       if (typeof q === "string" && q.trim()) void nav(`/search?q=${encodeURIComponent(q.trim())}${m?.params.id ? `&c=${m.params.id}` : ""}`);
@@ -138,12 +138,13 @@ function MainNav({ unread }: { unread: number }) {
     ["/messages", "Tin nhắn", msg],
   ] as const;
   return (
-    <nav aria-label="Chính" className="hidden self-stretch lg:flex lg:gap-2 xl:gap-6">
+    <nav aria-label="Chính" className="hidden self-stretch whitespace-nowrap lg:flex lg:gap-1 xl:gap-2 min-[1440px]:gap-5">
       {items.map(([to, text, on]) => (
-        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-3 text-base after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] ${on ? "font-bold text-primary after:bg-primary" : "font-medium hover:text-primary"}`}>
+        <Link key={to} to={to} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-2 px-2 text-[0.9375rem] xl:px-3 xl:text-base after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] ${on ? "font-bold text-primary after:bg-primary" : "font-medium hover:text-primary"}`}>
           {text}{to === "/messages" && unread > 0 && <><Count n={unread} /><span className="sr-only"> tin chưa đọc</span></>}
         </Link>
       ))}
+      <a href="/auth/lms" className="my-2.5 ml-1 flex items-center gap-2 rounded-xl border border-border-strong px-3 text-[0.9375rem] font-medium hover:border-primary hover:text-primary xl:px-4 xl:text-base">Vào LMS<Icon name="arrow" className="h-5 w-5 max-xl:hidden" /></a>
     </nav>
   );
 }
@@ -177,6 +178,7 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
         <NavLink to="/groups" className={menuCls}><Icon name="people" />Tất cả cộng đồng</NavLink>
         <NavLink to="/messages" className={menuCls}><Icon name="chat" />Tin nhắn{unread > 0 && <><Count n={unread} className="ml-auto" /><span className="sr-only"> tin chưa đọc</span></>}</NavLink>
         <NavLink to="/search" className={menuCls}><Icon name="search" />Tìm kiếm</NavLink>
+        <a href="/auth/lms" className={menuCls({ isActive: false })}><Icon name="arrow" />Vào LMS</a>
       </div>
       <p className="mx-3 mt-4 border-t border-border pt-4 pb-2 text-sm font-bold">Cộng đồng của tôi</p>
       {communities === null && <p className="px-3 text-sm">Đang tải…</p>}
@@ -253,7 +255,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
         Bỏ qua đến nội dung chính
       </a>
       <div className={`flex flex-col ${authed ? `lg:h-dvh lg:min-h-[34rem] ${chat ? "h-dvh min-h-[34rem]" : "min-h-dvh"}` : "min-h-dvh"}`}>
-        <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:gap-6 lg:px-8">
+        <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:gap-4 xl:gap-6 xl:px-8">
           {authed && (
             <button ref={menuRef} type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls={open ? "sidebar" : undefined} onClick={() => setOpen((o) => !o)}>
               <Icon name="menu" className="h-6 w-6" /><span className="sr-only">Cộng đồng</span>

@@ -108,6 +108,26 @@ test("reflow 320px: không trang nào bị cuộn ngang (WCAG 1.4.10)", async ({
   }
 });
 
+test("thanh trên: menu một dòng, không tràn, có nút sang LMS ở mọi cỡ màn hình", async ({ page }) => {
+  await mockAll(page);
+  await page.route("**/api/chat/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
+  for (const width of [1024, 1280, 1439, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Chính" });
+    await expect(nav.getByText("99+")).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Vào LMS" })).toHaveAttribute("href", "/auth/lms");
+    const m = await page.evaluate(() => { const h = document.querySelector("header")!; return [h.scrollWidth - h.clientWidth, h.offsetHeight]; });
+    expect(m[0], `tràn ở ${width}`).toBeLessThanOrEqual(0);
+    expect(m[1], `xuống dòng ở ${width}`).toBeLessThanOrEqual(65);
+    const [a, b] = [await nav.boundingBox(), await page.getByRole("search", { name: "Tìm nhanh" }).boundingBox()];
+    expect(a!.x + a!.width, `đè lên ô tìm kiếm ở ${width}`).toBeLessThanOrEqual(b!.x);
+  }
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.getByRole("button", { name: "Cộng đồng" }).click();
+  await expect(page.locator("#sidebar").getByRole("link", { name: "Vào LMS" })).toBeVisible();
+});
+
 test("bàn phím (mobile): mở sidebar bằng nút, vào liên kết, Esc đóng", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await mockAll(page);
