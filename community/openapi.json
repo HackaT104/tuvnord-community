@@ -757,6 +757,207 @@
         ]
       }
     },
+    "/api/categories": {
+      "get": {
+        "tags": [
+          "forum"
+        ],
+        "operationId": "list_managed_categories",
+        "responses": {
+          "200": {
+            "description": "Các cộng đồng người gọi là quản trị viên; rỗng nếu không có",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedCommunity"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/categories/{id}": {
+      "delete": {
+        "tags": [
+          "forum"
+        ],
+        "operationId": "delete_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ admin community",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đã có bài, hoặc là chuyên mục cuối cùng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "forum"
+        ],
+        "operationId": "update_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCategory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ admin community",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng tên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/categories/{id}/topics": {
       "post": {
         "tags": [
@@ -7210,9 +7411,14 @@
           "slug",
           "name",
           "position",
-          "posting"
+          "posting",
+          "can_post"
         ],
         "properties": {
+          "can_post": {
+            "type": "boolean",
+            "description": "Người đang xem có mở được topic mới ở đây không."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -7557,6 +7763,25 @@
           }
         }
       },
+      "EditCategory": {
+        "type": "object",
+        "description": "Trường bỏ trống thì giữ nguyên.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "posting": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "everyone | experts | staff"
+          }
+        }
+      },
       "EditChannel": {
         "type": "object",
         "properties": {
@@ -7898,6 +8123,34 @@
           }
         }
       },
+      "ManagedCommunity": {
+        "type": "object",
+        "description": "Một cộng đồng mà người xem là quản trị viên, kèm mọi chuyên mục.",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "categories"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryView"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "MeResponse": {
         "type": "object",
         "required": [
@@ -8148,7 +8401,6 @@
       "NewCategory": {
         "type": "object",
         "required": [
-          "slug",
           "name"
         ],
         "properties": {
@@ -8170,7 +8422,11 @@
             "description": "everyone | experts | staff (mặc định everyone)."
           },
           "slug": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bỏ trống thì máy chủ tự đặt."
           }
         }
       },

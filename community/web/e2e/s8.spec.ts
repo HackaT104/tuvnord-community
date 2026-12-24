@@ -12,7 +12,8 @@ const TAGS = [{ id: "t1", slug: "iso27001", name: "ISO 27001" }, { id: "t2", slu
 const Q = (i: number, extra: object = {}) => ({ id: `q${i}`, author_id: "u2", author_name: "Trần Văn Bình", title: `Làm thế nào để đánh giá rủi ro tài sản thông tin số ${i}?`, status: "open", score: i, answer_count: i, has_accepted_answer: i === 1, tags: TAGS, last_activity_at: "2026-03-01T00:00:00Z", created_at: "2026-03-01T00:00:00Z", ...extra });
 const QV = { ...Q(1), community_id: "c1", body_html: "<p>Tôi cần <strong>quy trình</strong> chuẩn: ệ ữ ặ ằ ẫ ơ ư đ Đ.</p><pre><code>x = 1</code></pre>", updated_at: "2026-03-01T00:00:00Z", accepted_answer_id: "a1" };
 const ANS = [{ id: "a1", question_id: "q1", author_id: "u3", author_name: "Lê Thị Cúc", body_html: "<p>Dùng ma trận <em>khả năng × tác động</em>.</p>", score: 3, status: "visible", created_at: "2026-03-02T00:00:00Z", updated_at: "" }];
-const CATS = [{ id: "k1", name: "Chia sẻ kinh nghiệm", parent_id: null, position: 1, posting: "all", slug: "kinh-nghiem" }];
+const CATS = [{ id: "k1", name: "Chia sẻ kinh nghiệm", parent_id: null, position: 1, posting: "everyone", slug: "kinh-nghiem", can_post: true }];
+const MANAGED = COMMS.map((c, i) => ({ id: c.id, kind: c.kind, name: c.name, categories: i ? CATS : [...CATS, { ...CATS[0], id: "k2", name: "Thông báo của ban tổ chức khóa học và giảng viên phụ trách", posting: "staff" }] }));
 const TOPIC = { id: "t1", community_id: "c1", category_id: "k1", author_id: "u2", author_name: "Trần Văn Bình", title: "Thảo luận về phạm vi ISMS", status: "open", pinned: false, post_count: 1, created_at: "2026-03-01T00:00:00Z" };
 const POST = { id: "p1", topic_id: "t1", post_number: 1, reply_to_post_number: null, author_id: "u2", author_name: "Trần Văn Bình", body_html: "<p>Nên bắt đầu từ danh mục tài sản.</p>", status: "visible", like_count: 2, created_at: "2026-03-01T00:00:00Z", updated_at: "" };
 const NOTES = { unread_count: 2, next_before: null, items: [
@@ -32,6 +33,7 @@ async function mockAll(page: Page) {
   await r("**/api/communities/c1/tags", TAGS);
   await r(/\/api\/communities\/c1\/similar-questions.*/, [Q(9)]);
   await r("**/api/communities/c1/categories", CATS);
+  await r("**/api/categories", MANAGED);
   await r(/\/api\/communities\/c1\/topics(\?.*)?$/, { items: [{ id: "t1", author_id: "u2", author_name: "Trần Văn Bình", category_id: "k1", created_at: "2026-03-01T00:00:00Z", last_post_at: "2026-03-01T00:00:00Z", pinned: true, post_count: 3, status: "open", title: "Quy định cộng đồng" }], next_cursor: null });
   const F = (i: number, extra: object = {}) => ({ kind: "question", id: `f${i}`, my_vote: false, first_post_id: null, last_reply: { author_id: "u3", author_name: "Lê Thị Cúc", excerpt: "Trả lời xem trước", created_at: "2026-03-02T00:00:00Z" }, community_id: "c1", community_name: COMMS[0].name, author_id: `u${i}`, author_name: "Trần Văn Bình", title: `Bảng tin số ${i}: phạm vi ISMS`, excerpt: "Trích đoạn có dấu: ệ ữ ặ ằ ẫ", tags: TAGS, score: 2, reply_count: 1, has_accepted_answer: true, closed: false, activity_at: "2026-03-01T00:00:00Z", created_at: "2026-03-01T00:00:00Z", ...extra });
   await r(/\/api\/feed(\?.*)?$/, { items: [F(1), F(2, { kind: "topic", tags: [], excerpt: null, closed: true, has_accepted_answer: false })], next_cursor: "x" });
@@ -62,6 +64,7 @@ const PAGES: [string, string, string][] = [
   ["Tìm kiếm", "/search?q=r%E1%BB%A7i%20ro&c=c1", "tài sản"],
   ["Thông báo", "/notifications", "Lê Thị Cúc"],
   ["Kiểm duyệt", "/c/c1/moderation", "Nội dung đã sửa"],
+  ["Quản lý chuyên mục", "/categories", "Thông báo của ban tổ chức"],
 ];
 const VIEWPORTS = [["desktop", { width: 1280, height: 800 }], ["mobile", { width: 375, height: 700 }]] as const;
 

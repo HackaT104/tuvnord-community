@@ -521,6 +521,11 @@ async fn direct_moderation_all_kinds_and_status_restore() {
             Some(json!({"slug": "chung", "name": "Chung"})),
         )
         .await;
+    // Việc tạo chuyên mục cũng vào nhật ký; bỏ đi để đếm riêng hành động kiểm duyệt.
+    sqlx::query("DELETE FROM modlog")
+        .execute(&w.e.seeder)
+        .await
+        .unwrap();
     let (_, tp) = w
         .c(
             "POST",

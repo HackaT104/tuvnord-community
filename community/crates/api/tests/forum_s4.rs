@@ -1194,7 +1194,14 @@ async fn cross_community_is_404_for_every_forum_verb() {
         .await,
         0
     );
-    assert_eq!(count(&w, "SELECT count(*) FROM modlog").await, 0);
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM modlog WHERE target_kind <> 'category'"
+        )
+        .await,
+        0
+    );
 }
 
 /// Cộng đồng do đồng bộ LMS tự tạo: thành viên thường mở được thảo luận ngay, không cần quản trị viên làm gì trước.
@@ -1232,5 +1239,235 @@ async fn communities_created_from_lms_have_a_default_category() {
         let body = json!({"title": "Chủ đề đầu tiên", "body_md": "Xin chào"});
         let (st, v) = call(&e.app, "POST", &url, Some(&p), Some(body), None).await;
         assert_eq!(st, StatusCode::CREATED, "{v}");
+    }
+}
+
+/// Trang quản lý chuyên mục: chỉ quản trị viên thấy; sửa, xóa đúng luật; mọi thay đổi vào nhật ký.
+#[tokio::test]
+async fn admins_manage_categories() {
+    let Some(w) = world().await else {
+        eprintln!("SKIPPED s4 tests: env not set");
+        return;
+    };
+    let app = &w.e.app;
+    let list = || async {
+        call(app, "GET", "/api/categories", Some(&w.ad), None, None)
+            .await
+            .1
+    };
+    for p in [&w.a, &w.ex, &w.m, &w.ro, &w.out] {
+        let (st, v) = call(app, "GET", "/api/categories", Some(p), None, None).await;
+        assert_eq!((st, v), (StatusCode::OK, json!([])));
+    }
+    let v = list().await;
+    assert_eq!(
+        v.as_array().unwrap().len(),
+        1,
+        "chỉ cộng đồng mình quản trị"
+    );
+    assert_eq!(v[0]["id"], json!(w.x));
+    assert_eq!(v[0]["categories"].as_array().unwrap().len(), 4);
+    let dflt = uid(&v[0]["categories"][0]);
+
+    // Người thường: biết trước chuyên mục nào mình đăng được.
+    let cats = format!("/api/communities/{}/categories", w.x);
+    let (_, v) = call(app, "GET", &cats, Some(&w.a), None, None).await;
+    let open: Vec<bool> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["can_post"].as_bool().unwrap())
+        .collect();
+    assert_eq!(open, [true, true, false, false]);
+    let (_, v) = call(app, "GET", &cats, Some(&w.ro), None, None).await;
+    assert!(
+        v.as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["can_post"] == json!(false))
+    );
+
+    // Tạo chỉ cần tên; tên không trùng kể cả khác hoa thường.
+    let new = |name: &str| json!({"name": name, "posting": "staff"});
+    let (st, c) = call(
+        app,
+        "POST",
+        &cats,
+        Some(&w.ad),
+        Some(new("Thông báo")),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (st, &c["can_post"]),
+        (StatusCode::CREATED, &json!(true)),
+        "{c}"
+    );
+    let one = format!("/api/categories/{}", uid(&c));
+    let (st, _) = call(
+        app,
+        "POST",
+        &cats,
+        Some(&w.ad),
+        Some(new(" THÔNG BÁO ")),
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+
+    let edit = json!({"name": "Tin tức", "posting": "everyone"});
+    for (p, want) in [
+        (&w.a, StatusCode::FORBIDDEN),
+        (&w.m, StatusCode::FORBIDDEN),
+        (&w.out, StatusCode::NOT_FOUND),
+    ] {
+        for (m, b) in [("PATCH", Some(edit.clone())), ("DELETE", None)] {
+            assert_eq!(call(app, m, &one, Some(p), b, None).await.0, want, "{m}");
+        }
+    }
+    let (st, c) = call(app, "PATCH", &one, Some(&w.ad), Some(edit), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(
+        (&c["name"], &c["posting"]),
+        (&json!("Tin tức"), &json!("everyone"))
+    );
+    for (body, want) in [
+        (json!({"name": "thảo luận chung"}), StatusCode::CONFLICT),
+        (json!({"name": "  "}), StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            json!({"name": "a".repeat(61)}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"posting": "ai-cung-duoc"}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (json!({"name": "TIN TỨC"}), StatusCode::OK),
+    ] {
+        let (st, v) = call(app, "PATCH", &one, Some(&w.ad), Some(body), None).await;
+        assert_eq!(st, want, "{v}");
+    }
+
+    // Có bài thì không xóa được, kể cả khi bài đã bị gỡ.
+    let t = topic(&w, &w.a, "Chủ đề giữ chỗ").await;
+    sqlx::query("UPDATE topics SET status = 'removed' WHERE id = $1")
+        .bind(t)
+        .execute(&w.e.seeder)
+        .await
+        .unwrap();
+    let del = async |id: Uuid| {
+        let uri = format!("/api/categories/{id}");
+        call(app, "DELETE", &uri, Some(&w.ad), None, None).await.0
+    };
+    assert_eq!(del(w.cat).await, StatusCode::CONFLICT);
+    for id in [uid(&c), dflt, w.cat_exp, w.cat_staff] {
+        assert_eq!(del(id).await, StatusCode::NO_CONTENT);
+        assert_eq!(del(id).await, StatusCode::NOT_FOUND);
+    }
+    // Chuyên mục cuối cùng phải giữ lại dù trống.
+    sqlx::query("DELETE FROM topics WHERE id = $1")
+        .bind(t)
+        .execute(&w.e.seeder)
+        .await
+        .ok();
+    assert_eq!(del(w.cat).await, StatusCode::CONFLICT);
+    assert_eq!(list().await[0]["categories"].as_array().unwrap().len(), 1);
+    // 3 của world() + tạo + 2 lần sửa có thay đổi + 4 lần xóa.
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM modlog WHERE target_kind = 'category'"
+        )
+        .await,
+        10
+    );
+}
+
+/// Quản trị viên LMS (cả hai vai trò) quản trị được mọi cộng đồng, kể cả nơi không ghi danh; thôi làm quản trị thì mất quyền ngay.
+#[tokio::test]
+async fn lms_admins_administer_every_community() {
+    let Some(w) = world().await else {
+        eprintln!("SKIPPED s4 tests: env not set");
+        return;
+    };
+    let app = &w.e.app;
+    let t = topic(&w, &w.a, "Chủ đề của học viên").await;
+    let members = async |p: &Person| -> i64 {
+        let uri = format!("/api/communities/{}", w.x);
+        call(app, "GET", &uri, Some(p), None, None).await.1["member_count"]
+            .as_i64()
+            .unwrap()
+    };
+    let before = members(&w.a).await;
+    for role in ["super_admin", "lms_admin"] {
+        let mut who = ident(true);
+        who.role = role.into();
+        // Có ghi danh một khóa với vai trò học viên: vẫn là quản trị viên ở đó.
+        who.enrollments = vec![community_api::lms::Enrollment {
+            course_id: "x".into(),
+            course_name: "x".into(),
+            role: "learner".into(),
+            active: true,
+        }];
+        let boss = Person {
+            cookie: login_ok(&w.e, who.clone()).await,
+            id: Uuid::nil(),
+        };
+        // Cộng đồng tạo SAU khi người này đăng nhập.
+        let z = community(&w.e.seeder, &format!("z-{}", role.replace('_', "-"))).await;
+        let b = Some(&boss);
+        let (_, v) = call(app, "GET", "/api/communities", b, None, None).await;
+        let mine = v.as_array().unwrap();
+        assert!(
+            mine.len() >= 4 && mine.iter().all(|c| c["role"] == "admin"),
+            "{v}"
+        );
+        let (_, m) = call(app, "GET", "/api/categories", b, None, None).await;
+        assert_eq!(m.as_array().unwrap().len(), mine.len());
+        assert_eq!(m[0]["kind"], "global");
+        for c in [w.x, w.y, z] {
+            let uri = format!("/api/communities/{c}/categories");
+            let body = json!({"name": format!("Của {role}"), "posting": "staff"});
+            let (st, k) = call(app, "POST", &uri, b, Some(body), None).await;
+            assert_eq!(st, StatusCode::CREATED, "{k}");
+            let uri = format!("/api/categories/{}/topics", uid(&k));
+            let body = json!({"title": "Thông báo của ban quản trị", "body_md": "abc"});
+            let (st, v) = call(app, "POST", &uri, b, Some(body), None).await;
+            assert_eq!(st, StatusCode::CREATED, "{v}");
+            for path in ["review-queue", "modlog", "moderation-settings"] {
+                let uri = format!("/api/communities/{c}/{path}");
+                let (st, _) = call(app, "GET", &uri, b, None, None).await;
+                assert_eq!(st, StatusCode::OK, "{path}");
+            }
+        }
+        // Đọc và kiểm duyệt bài của người khác.
+        let uri = format!("/api/topics/{t}");
+        for pin in [true, false] {
+            let body = json!({"pinned": pin, "reason": "thử quyền quản trị"});
+            let (st, v) = call(app, "PATCH", &uri, b, Some(body), None).await;
+            assert_eq!(st, StatusCode::OK, "{v}");
+        }
+        assert_eq!(members(&w.a).await, before, "không tính là người học");
+
+        // LMS đổi vai trò: chỉ còn quyền theo ghi danh và cộng đồng chung.
+        who.role = "learner".into();
+        services::community::sync_user(&w.e.db, &who).await.unwrap();
+        let (_, v) = call(app, "GET", "/api/categories", b, None, None).await;
+        assert_eq!(v, json!([]));
+        let (_, v) = call(app, "GET", "/api/communities", b, None, None).await;
+        let left: Vec<&str> = v
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["role"].as_str().unwrap())
+            .collect();
+        assert_eq!(left, ["member", "member"], "{v}");
+        let uri = format!("/api/communities/{}/topics", w.y);
+        let (st, _) = call(app, "GET", &uri, b, None, None).await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+        sqlx::query("DELETE FROM memberships WHERE source = 'lms_enrollment'")
+            .execute(&w.e.seeder)
+            .await
+            .unwrap();
     }
 }

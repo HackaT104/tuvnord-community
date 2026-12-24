@@ -29,7 +29,7 @@ describe("diễn đàn", () => {
   it("danh sách: tiêu đề là văn bản thuần, topic ghim có biểu tượng, lọc theo chuyên mục gửi category_id", async () => {
     const f = vi.fn(async (u: string) => {
       if (u.includes("/highlights")) return json({ hot: [], tags: [], contributors: [], stats: { questions: 2, topics: 1, replies: 3 } });
-      if (u.includes("/categories")) return json([{ id: "k1", parent_id: null, slug: "chung", name: "Chung", position: 1, posting: "everyone" }]);
+      if (u.includes("/categories")) return json([{ id: "k1", parent_id: null, slug: "chung", name: "Chung", position: 1, posting: "everyone", can_post: true }]);
       return json({ items: [{ id: "t1", category_id: "k1", author_id: "u", author_name: "An", title: "<img src=x onerror=alert(1)> Ghim", status: "open", pinned: true, post_count: 3, last_post_at: "", created_at: "" }], next_cursor: null });
     });
     vi.stubGlobal("fetch", f);

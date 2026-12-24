@@ -51,7 +51,7 @@ describe("trang chủ", () => {
   it("ô soạn: mở tại chỗ, chỉ cộng đồng còn quyền đăng; đổi loại bài không mất chữ; đăng đúng nơi rồi mở bài", async () => {
     localStorage.clear();
     const f = mock([comm("c1", "readonly"), comm("c2"), comm("c3")], () => json({ items: [], next_cursor: null }), (u, i) =>
-      i?.method === "POST" ? json({ id: "t9" }) : u.endsWith("/categories") ? json([{ id: "k3", name: "Chung" }]) : u.endsWith("/tags") ? json([{ id: "g", slug: "iso", name: "ISO" }]) : undefined);
+      i?.method === "POST" ? json({ id: "t9" }) : u.endsWith("/categories") ? json([{ id: "k3", name: "Chung", can_post: true }]) : u.endsWith("/tags") ? json([{ id: "g", slug: "iso", name: "ISO" }]) : undefined);
     render(<App />);
     await userEvent.click(await screen.findByRole("button", { name: "Bạn muốn hỏi hay chia sẻ điều gì?" }));
     const sel = await screen.findByLabelText("Đăng trong cộng đồng");

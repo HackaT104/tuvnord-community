@@ -71,6 +71,7 @@ export type VoteResult = components["schemas"]["VoteResult"];
 export type TagItem = components["schemas"]["TagItem"];
 
 export type CategoryView = components["schemas"]["CategoryView"];
+export type ManagedCommunity = components["schemas"]["ManagedCommunity"];
 export type TopicSummary = components["schemas"]["TopicSummary"];
 export type TopicPageData = components["schemas"]["TopicPage"];
 export type TopicView = components["schemas"]["TopicView"];

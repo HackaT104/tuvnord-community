@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_managed_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_category"];
+        options?: never;
+        head?: never;
+        patch: operations["update_category"];
+        trace?: never;
+    };
     "/api/categories/{id}/topics": {
         parameters: {
             query?: never;
@@ -1112,6 +1144,8 @@ export interface components {
             avatar: number | null;
         };
         CategoryView: {
+            /** @description Người đang xem có mở được topic mới ở đây không. */
+            can_post: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -1243,6 +1277,12 @@ export interface components {
             /** @description Bắt buộc (≥3 ký tự) khi staff xóa nội dung của người khác; được ghi vào modlog. */
             reason?: string | null;
         };
+        /** @description Trường bỏ trống thì giữ nguyên. */
+        EditCategory: {
+            name?: string | null;
+            /** @description everyone | experts | staff */
+            posting?: string | null;
+        };
         EditChannel: {
             archived?: boolean | null;
             name?: string | null;
@@ -1350,6 +1390,14 @@ export interface components {
             like_count: number;
             liked: boolean;
         };
+        /** @description Một cộng đồng mà người xem là quản trị viên, kèm mọi chuyên mục. */
+        ManagedCommunity: {
+            categories: components["schemas"]["CategoryView"][];
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            name: string;
+        };
         MeResponse: {
             display_name: string;
             /** Format: uuid */
@@ -1432,7 +1480,8 @@ export interface components {
             parent_id?: string | null;
             /** @description everyone | experts | staff (mặc định everyone). */
             posting?: string | null;
-            slug: string;
+            /** @description Bỏ trống thì máy chủ tự đặt. */
+            slug?: string | null;
         };
         NewChannel: {
             name: string;
@@ -2348,6 +2397,154 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_managed_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các cộng đồng người gọi là quản trị viên; rỗng nếu không có */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedCommunity"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Chỉ admin community */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Đã có bài, hoặc là chuyên mục cuối cùng */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCategory"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Chỉ admin community */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Trùng tên */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

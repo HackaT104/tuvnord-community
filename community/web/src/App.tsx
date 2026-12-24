@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Shell } from "@/components/Shell";
 import { Split } from "@/components/Split";
 import { AvatarPage } from "@/pages/AvatarPage";
+import { CategoriesPage } from "@/pages/CategoriesPage";
 import { GroupsPage, MessagesPage } from "@/pages/GroupsPage";
 import { HomePage } from "@/pages/HomePage";
 import { AskPage } from "@/pages/CommunityPage";
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/groups" element={<GroupsPage />} />
           <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/me/avatar" element={<AvatarPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="*" element={<NotFound />} />

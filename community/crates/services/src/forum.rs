@@ -1,7 +1,8 @@
 //! Diễn đàn: category → topic → post (phẳng, có reply_to), like, bookmark, thao tác của staff trên topic.
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use domain::policy::{Action, ContentStatus, Target, can, can_post_in_category, can_vote};
+use domain::policy::{Action, Actor, ContentStatus, Target, can, can_post_in_category, can_vote};
 use serde::Serialize;
+use sqlx::{Postgres, Transaction};
 use store::{Db, outbox};
 use uuid::Uuid;
 
@@ -25,6 +26,18 @@ pub struct CategoryView {
     pub position: i32,
     /// everyone | experts | staff — ai được mở topic mới.
     pub posting: String,
+    /// Người đang xem có mở được topic mới ở đây không.
+    #[sqlx(default)]
+    pub can_post: bool,
+}
+
+/// Một cộng đồng mà người xem là quản trị viên, kèm mọi chuyên mục.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct ManagedCommunity {
+    pub id: Uuid,
+    pub kind: String,
+    pub name: String,
+    pub categories: Vec<CategoryView>,
 }
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema, sqlx::FromRow)]
@@ -112,42 +125,128 @@ pub async fn list_categories(
     if !can(&actor, Action::Read, &open_target()) {
         return Err(ServiceError::NotFound);
     }
-    let rows = sqlx::query_as("SELECT id, parent_id, slug, name, position, posting FROM categories WHERE community_id = $1 ORDER BY position, slug").bind(community_id).fetch_all(&mut *tx).await?;
+    let rows = categories_of(&mut tx, &actor, community_id).await?;
     tx.rollback().await?;
     Ok(rows)
 }
 
-pub async fn create_category(
-    db: &Db,
+async fn categories_of(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: &Actor,
+    community_id: Uuid,
+) -> Result<Vec<CategoryView>, ServiceError> {
+    let mut rows: Vec<CategoryView> = sqlx::query_as("SELECT id, parent_id, slug, name, position, posting FROM categories WHERE community_id = $1 ORDER BY position, slug").bind(community_id).fetch_all(&mut **tx).await?;
+    for c in &mut rows {
+        c.can_post = can_post(actor, &c.posting);
+    }
+    Ok(rows)
+}
+
+fn can_post(actor: &Actor, posting: &str) -> bool {
+    can(actor, Action::Create, &open_target()) && can_post_in_category(actor, posting)
+}
+
+/// Mọi cộng đồng người này quản trị. Rỗng nếu không quản trị nơi nào.
+pub async fn list_managed(db: &Db, user_id: Uuid) -> Result<Vec<ManagedCommunity>, ServiceError> {
+    let mut tx = db.begin_as(user_id).await?;
+    let near: Vec<(Uuid, String, String)> = sqlx::query_as(concat!(
+        "SELECT c.id, c.kind, c.name ",
+        crate::community::my_communities_from!(),
+        " AND m.role = 'admin' ORDER BY (c.kind <> 'global'), c.name, c.id"
+    ))
+    .bind(user_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut out = vec![];
+    for (id, kind, name) in near {
+        let actor = actor_for(&mut tx, user_id, id).await?;
+        if can(&actor, Action::Administer, &open_target()) {
+            let categories = categories_of(&mut tx, &actor, id).await?;
+            out.push(ManagedCommunity {
+                id,
+                kind,
+                name,
+                categories,
+            });
+        }
+    }
+    tx.rollback().await?;
+    Ok(out)
+}
+
+/// Quyền quản trị, rồi giữ khóa chuyên mục của cộng đồng tới hết transaction (tên không trùng, luôn còn ít nhất một chuyên mục).
+async fn category_admin(
+    tx: &mut Transaction<'_, Postgres>,
     user_id: Uuid,
     community_id: Uuid,
-    slug: &str,
-    name: &str,
-    parent_id: Option<Uuid>,
-    posting: &str,
-) -> Result<CategoryView, ServiceError> {
-    let mut tx = db.begin_as(user_id).await?;
-    let actor = actor_for(&mut tx, user_id, community_id).await?;
+) -> Result<Actor, ServiceError> {
+    let actor = actor_for(tx, user_id, community_id).await?;
     if !can(&actor, Action::Read, &open_target()) {
         return Err(ServiceError::NotFound);
     }
     if !can(&actor, Action::Administer, &open_target()) {
         return Err(ServiceError::Forbidden);
     }
-    let (slug, name) = (slug.trim(), name.trim());
-    if !valid_slug(slug)
-        || !(1..=60).contains(&name.chars().count())
-        || !["everyone", "experts", "staff"].contains(&posting)
-    {
-        return Err(ServiceError::Invalid(
-            "Slug a-z/0-9/gạch ngang; tên 1–60 ký tự; posting ∈ everyone|experts|staff",
-        ));
-    }
     // UNIQUE không bắt được trùng khi parent_id NULL ⇒ tuần tự hóa theo community và kiểm ở ứng dụng.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('category:' || $1::text, 0))")
         .bind(community_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
+    Ok(actor)
+}
+
+fn check_category<'a>(name: &'a str, posting: &str) -> Result<&'a str, ServiceError> {
+    let name = name.trim();
+    if !(1..=60).contains(&name.chars().count()) || name.chars().any(char::is_control) {
+        return Err(ServiceError::Invalid(
+            "Tên chuyên mục phải từ 1 đến 60 ký tự",
+        ));
+    }
+    if !["everyone", "experts", "staff"].contains(&posting) {
+        return Err(ServiceError::Invalid("posting ∈ everyone|experts|staff"));
+    }
+    Ok(name)
+}
+
+async fn category_name_free(
+    tx: &mut Transaction<'_, Postgres>,
+    community_id: Uuid,
+    name: &str,
+    except: Option<Uuid>,
+) -> Result<(), ServiceError> {
+    let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE community_id = $1 AND lower(name) = lower($2) AND id IS DISTINCT FROM $3)").bind(community_id).bind(name).bind(except).fetch_one(&mut **tx).await?;
+    if taken {
+        return Err(ServiceError::Conflict("Đã có chuyên mục tên này"));
+    }
+    Ok(())
+}
+
+fn posting_label(posting: &str) -> &'static str {
+    match posting {
+        "staff" => "điều hành và quản trị",
+        "experts" => "chuyên gia trở lên",
+        _ => "mọi thành viên",
+    }
+}
+
+/// `slug` không bắt buộc: giao diện chỉ hỏi tên.
+pub async fn create_category(
+    db: &Db,
+    user_id: Uuid,
+    community_id: Uuid,
+    slug: Option<&str>,
+    name: &str,
+    parent_id: Option<Uuid>,
+    posting: &str,
+) -> Result<CategoryView, ServiceError> {
+    let mut tx = db.begin_as(user_id).await?;
+    let actor = category_admin(&mut tx, user_id, community_id).await?;
+    let name = check_category(name, posting)?;
+    let id = Uuid::now_v7();
+    let slug = slug.map_or_else(|| id.simple().to_string(), |s| s.trim().to_string());
+    if !valid_slug(&slug) {
+        return Err(ServiceError::Invalid("Slug a-z/0-9/gạch ngang"));
+    }
     if let Some(pid) = parent_id {
         let ok: Option<Option<Uuid>> = sqlx::query_scalar(
             "SELECT parent_id FROM categories WHERE id = $1 AND community_id = $2",
@@ -166,27 +265,147 @@ pub async fn create_category(
             Some(None) => {}
         }
     }
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE community_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND slug = $3)").bind(community_id).bind(parent_id).bind(slug).fetch_one(&mut *tx).await?;
+    category_name_free(&mut tx, community_id, name, None).await?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE community_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND slug = $3)").bind(community_id).bind(parent_id).bind(&slug).fetch_one(&mut *tx).await?;
     if exists {
         return Err(ServiceError::Conflict("Category đã tồn tại"));
     }
-    let id = Uuid::now_v7();
     let position: i32 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM categories WHERE community_id = $1",
     )
     .bind(community_id)
     .fetch_one(&mut *tx)
     .await?;
-    sqlx::query("INSERT INTO categories(id, community_id, parent_id, slug, name, position, posting) VALUES ($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(community_id).bind(parent_id).bind(slug).bind(name).bind(position).bind(posting).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO categories(id, community_id, parent_id, slug, name, position, posting) VALUES ($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(community_id).bind(parent_id).bind(&slug).bind(name).bind(position).bind(posting).execute(&mut *tx).await?;
+    let what = format!(
+        "Tạo chuyên mục \"{name}\", {} được đăng",
+        posting_label(posting)
+    );
+    category_log(&mut tx, community_id, user_id, id, &what).await?;
     tx.commit().await?;
     Ok(CategoryView {
         id,
         parent_id,
-        slug: slug.into(),
+        slug,
         name: name.into(),
         position,
+        can_post: can_post(&actor, posting),
         posting: posting.into(),
     })
+}
+
+async fn category_log(
+    tx: &mut Transaction<'_, Postgres>,
+    community_id: Uuid,
+    user_id: Uuid,
+    id: Uuid,
+    what: &str,
+) -> Result<(), ServiceError> {
+    modlog(
+        tx,
+        community_id,
+        user_id,
+        "setting_change",
+        "category",
+        id,
+        what,
+    )
+    .await
+}
+
+async fn community_of_category(
+    tx: &mut Transaction<'_, Postgres>,
+    id: Uuid,
+) -> Result<Uuid, ServiceError> {
+    sqlx::query_scalar("SELECT community_id FROM categories WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .ok_or(ServiceError::NotFound)
+}
+
+/// Đổi tên và/hoặc ai được đăng. Bài đã có giữ nguyên.
+pub async fn update_category(
+    db: &Db,
+    user_id: Uuid,
+    id: Uuid,
+    name: Option<&str>,
+    posting: Option<&str>,
+) -> Result<CategoryView, ServiceError> {
+    let mut tx = db.begin_as(user_id).await?;
+    let community_id = community_of_category(&mut tx, id).await?;
+    let actor = category_admin(&mut tx, user_id, community_id).await?;
+    let old: CategoryView = sqlx::query_as(
+        "SELECT id, parent_id, slug, name, position, posting FROM categories WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ServiceError::NotFound)?;
+    let posting = posting.unwrap_or(&old.posting);
+    let name = check_category(name.unwrap_or(&old.name), posting)?;
+    category_name_free(&mut tx, community_id, name, Some(id)).await?;
+    if name != old.name || posting != old.posting {
+        sqlx::query("UPDATE categories SET name = $2, posting = $3 WHERE id = $1")
+            .bind(id)
+            .bind(name)
+            .bind(posting)
+            .execute(&mut *tx)
+            .await?;
+        let what = format!(
+            "Sửa chuyên mục \"{}\" thành \"{name}\", {} được đăng",
+            old.name,
+            posting_label(posting)
+        );
+        category_log(&mut tx, community_id, user_id, id, &what).await?;
+    }
+    tx.commit().await?;
+    Ok(CategoryView {
+        name: name.into(),
+        can_post: can_post(&actor, posting),
+        posting: posting.into(),
+        ..old
+    })
+}
+
+/// Chỉ xóa được chuyên mục chưa từng có bài (kể cả bài đã gỡ hay chờ duyệt) và không phải chuyên mục cuối cùng.
+pub async fn delete_category(db: &Db, user_id: Uuid, id: Uuid) -> Result<(), ServiceError> {
+    let mut tx = db.begin_as(user_id).await?;
+    let community_id = community_of_category(&mut tx, id).await?;
+    category_admin(&mut tx, user_id, community_id).await?;
+    let last: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS (SELECT 1 FROM categories WHERE community_id = $1 AND id <> $2)",
+    )
+    .bind(community_id)
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if last {
+        return Err(ServiceError::Conflict("Phải còn ít nhất một chuyên mục"));
+    }
+    // Khóa ngoại quyết định, không đếm: RLS có thể che bớt bài với người xóa.
+    let name: Option<String> =
+        sqlx::query_scalar("DELETE FROM categories WHERE id = $1 RETURNING name")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| match &e {
+                sqlx::Error::Database(d) if d.is_foreign_key_violation() => ServiceError::Conflict(
+                    "Chuyên mục đã có bài hoặc chuyên mục con nên không xóa được",
+                ),
+                _ => e.into(),
+            })?;
+    let name = name.ok_or(ServiceError::NotFound)?;
+    category_log(
+        &mut tx,
+        community_id,
+        user_id,
+        id,
+        &format!("Xóa chuyên mục \"{name}\""),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 // ---------- Topic ----------

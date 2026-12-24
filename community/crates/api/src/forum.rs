@@ -6,7 +6,10 @@ use axum::{
 };
 use serde::Deserialize;
 use services::{
-    forum::{CategoryView, LikeResult, PostPage, PostView, TopicPage, TopicState, TopicView},
+    forum::{
+        CategoryView, LikeResult, ManagedCommunity, PostPage, PostView, TopicPage, TopicState,
+        TopicView,
+    },
     qa::RevisionView,
 };
 use uuid::Uuid;
@@ -20,10 +23,19 @@ use crate::{
 
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct NewCategory {
-    slug: String,
+    /// Bỏ trống thì máy chủ tự đặt.
+    slug: Option<String>,
     name: String,
     parent_id: Option<Uuid>,
     /// everyone | experts | staff (mặc định everyone).
+    posting: Option<String>,
+}
+
+/// Trường bỏ trống thì giữ nguyên.
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct EditCategory {
+    name: Option<String>,
+    /// everyone | experts | staff
     posting: Option<String>,
 }
 
@@ -98,13 +110,57 @@ pub async fn create_category(
         &s.db,
         p.user_id,
         id,
-        &b.slug,
+        b.slug.as_deref(),
         &b.name,
         b.parent_id,
         b.posting.as_deref().unwrap_or("everyone"),
     )
     .await?;
     Ok((StatusCode::CREATED, Json(v)))
+}
+
+#[utoipa::path(get, path = "/api/categories", operation_id = "list_managed_categories", tag = "forum",
+    responses((status = 200, body = Vec<ManagedCommunity>, description = "Các cộng đồng người gọi là quản trị viên; rỗng nếu không có"), (status = 401, body = ApiError)),
+    security(("sessionCookie" = [])))]
+pub async fn list_managed(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<ManagedCommunity>>, AppError> {
+    let p = session::authenticate(&s, &headers).await?;
+    Ok(Json(services::forum::list_managed(&s.db, p.user_id).await?))
+}
+
+#[utoipa::path(patch, path = "/api/categories/{id}", operation_id = "update_category", tag = "forum",
+    params(("id" = Uuid, Path)), request_body = EditCategory,
+    responses((status = 200, body = CategoryView), (status = 401, body = ApiError), (status = 403, body = ApiError, description = "Chỉ admin community"),
+              (status = 404, body = ApiError), (status = 409, body = ApiError, description = "Trùng tên"), (status = 422, body = ApiError)),
+    security(("sessionCookie" = [])))]
+pub async fn update_category(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(b): Json<EditCategory>,
+) -> Result<Json<CategoryView>, AppError> {
+    let p = session::authenticate(&s, &headers).await?;
+    let (name, posting) = (b.name.as_deref(), b.posting.as_deref());
+    Ok(Json(
+        services::forum::update_category(&s.db, p.user_id, id, name, posting).await?,
+    ))
+}
+
+#[utoipa::path(delete, path = "/api/categories/{id}", operation_id = "delete_category", tag = "forum",
+    params(("id" = Uuid, Path)),
+    responses((status = 204), (status = 401, body = ApiError), (status = 403, body = ApiError, description = "Chỉ admin community"),
+              (status = 404, body = ApiError), (status = 409, body = ApiError, description = "Đã có bài, hoặc là chuyên mục cuối cùng")),
+    security(("sessionCookie" = [])))]
+pub async fn delete_category(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    let p = session::authenticate(&s, &headers).await?;
+    services::forum::delete_category(&s.db, p.user_id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(get, path = "/api/communities/{id}/topics", operation_id = "list_topics", tag = "forum",

@@ -109,3 +109,10 @@
 **Vì sao dùng trigger:** sau khi quay lui, mã cũ vẫn tạo tài khoản; trigger giúp ảnh chọn ở LMS không bị bỏ sót. Khóa theo người để đổi ảnh đúng lúc tài khoản đang được tạo không làm mất ảnh.
 **Đã cân nhắc:** tạo sẵn tài khoản Community khi đổi ảnh ⇒ thiếu tên và vai trò, sai số thành viên. `community-api` tự hỏi LMS ⇒ API phải nhận cookie LMS và biết `SSO_MODE`. Cầu gọi API bằng khóa nội bộ ⇒ thêm một bí mật và một đường vào không qua phiên.
 **Đánh đổi:** nội dung SCORM chạy cùng tên miền LMS nên có thể đổi ảnh của người đang xem (chỉ trong 24 ảnh, 20 lần/phút). Trình duyệt không gửi `Sec-Fetch-Site` (Safari trước 16.4) xem được ảnh nhưng không đổi được từ LMS.
+
+## ADR-029 — Quản trị viên LMS là quản trị viên của mọi cộng đồng
+**Bối cảnh:** chủ dự án yêu cầu quản trị viên quản trị được Community. Trước đó `super_admin` được policy cho quyền nhưng RLS, tìm kiếm và danh sách cộng đồng chỉ nhìn `memberships`, nên thực tế không làm được gì ở khóa không ghi danh; `lms_admin` không có quyền gì thêm.
+**Quyết định:** `super_admin` và `lms_admin` có dòng `memberships` thật (`role = admin`, `source = lms_admin`) ở mọi cộng đồng, do trigger trên `users` và `communities` cấp (migration 0018). Mất vai trò ở LMS thì mất quyền trong lần đồng bộ kế tiếp (tối đa khoảng 15 phút), chỉ còn quyền theo ghi danh.
+**Phạm vi quyền:** đọc, kiểm duyệt, chat và quản lý chuyên mục ở mọi khóa và tổ chức, kể cả kênh riêng. Mọi hành động quản trị vào nhật ký kiểm duyệt.
+**Đã cân nhắc:** thêm nhánh "là quản trị viên" vào từng hàm RLS và câu truy vấn ⇒ nhiều chỗ, sót một chỗ là lỗi như cũ hoặc lộ dữ liệu.
+**Đánh đổi:** quản trị viên thấy mọi cộng đồng trong danh sách của mình và nhận thông báo báo cáo vi phạm ở mọi nơi. Không tính vào số thành viên của khóa. Quyền gán tay cho người đó ở cộng đồng bị thay, không khôi phục khi họ thôi làm quản trị.

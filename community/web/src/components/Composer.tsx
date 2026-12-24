@@ -50,7 +50,7 @@ export function Composer({ communities, kind: first, draftKey, page }: { communi
   const opener = useRef<HTMLButtonElement>(null);
   const q = kind === "q";
   const allTags = useList<TagItem>(open && q && community ? `/api/communities/${community}/tags` : null);
-  const cats = useList<CategoryView>(open && !q && community ? `/api/communities/${community}/categories` : null);
+  const cats = useList<CategoryView>(open && !q && community ? `/api/communities/${community}/categories` : null).filter((c) => c.can_post);
   const category = cats.some((c) => c.id === cat) ? cat : cats[0]?.id ?? "";
   const chosen = tags.filter((t) => allTags.some((a) => a.slug === t));
   const title = dt.value.trim();
@@ -93,7 +93,7 @@ export function Composer({ communities, kind: first, draftKey, page }: { communi
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    if (!q && !category) { setErr("Cộng đồng này chưa có chuyên mục để đăng thảo luận."); return; }
+    if (!q && !category) { setErr("Cộng đồng này chưa có chuyên mục nào bạn được đăng thảo luận."); return; }
     setBusy(true);
     const o = { idempotencyKey: key.current };
     const r = q

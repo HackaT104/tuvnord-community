@@ -62,11 +62,11 @@ async fn upsert_membership(
     source: &str,
     access: &str,
 ) -> Result<(), sqlx::Error> {
-    // WHERE: không ghi đè dòng do người quản trị gán tay.
+    // WHERE: không ghi đè dòng do người quản trị gán tay, hay quyền của quản trị viên LMS (trigger ở migration 0018).
     sqlx::query(
         "INSERT INTO memberships(community_id,user_id,role,source,access) VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (community_id,user_id) DO UPDATE SET role = EXCLUDED.role, access = EXCLUDED.access, source = EXCLUDED.source
-         WHERE memberships.source <> 'manual'",
+         WHERE memberships.source NOT IN ('manual', 'lms_admin')",
     )
     .bind(community)
     .bind(user)
@@ -389,10 +389,12 @@ macro_rules! my_communities_from {
 }
 pub(crate) use my_communities_from;
 
+// Quản trị viên LMS có mặt ở mọi cộng đồng để quản trị, không tính là người học của khóa.
 const MY_COMMUNITIES_SQL: &str = concat!(
     "SELECT c.id, c.kind, c.slug, c.name, m.role, m.access,
        (SELECT count(*) FROM memberships o JOIN users u ON u.id = o.user_id AND u.status = 'active'
-        WHERE o.community_id = c.id AND (o.valid_to IS NULL OR o.valid_to > now())) AS member_count ",
+        WHERE o.community_id = c.id AND (o.valid_to IS NULL OR o.valid_to > now())
+          AND (o.source <> 'lms_admin' OR c.kind = 'global')) AS member_count ",
     my_communities_from!()
 );
 

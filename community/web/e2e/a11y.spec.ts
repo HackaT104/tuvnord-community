@@ -74,7 +74,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await page.route("**/api/me", (r) => r.fulfill(ok(ME)));
-    await page.route("**/api/communities/c1/categories", (r) => r.fulfill(ok([{ id: "k1", parent_id: null, slug: "chung", name: "Chung", position: 1, posting: "everyone" }])));
+    await page.route("**/api/communities/c1/categories", (r) => r.fulfill(ok([{ id: "k1", parent_id: null, slug: "chung", name: "Chung", position: 1, posting: "everyone", can_post: true }])));
     await page.route("**/api/communities/c1/topics*", (r) =>
       r.fulfill(ok({ items: [{ id: "t1", category_id: "k1", author_id: "u", author_name: "Trần Văn Bình", title: "Thảo luận về đánh giá rủi ro", status: "open", pinned: true, post_count: 2, last_post_at: "", created_at: "" }], next_cursor: null })),
     );

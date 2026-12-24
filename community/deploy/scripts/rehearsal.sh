@@ -121,6 +121,10 @@ titles() { psqlc -d community -c "SELECT title FROM questions ORDER BY created_a
 ask "Câu hỏi trước khi sao lưu"
 CAT="$(api GET "/api/communities/$C/categories" | jq -r '.[] | select(.posting == "everyone") | .id' | head -1)"
 eq "$(api POST "/api/categories/$CAT/topics" -H 'Content-Type: application/json' -d '{"title":"Thảo luận đầu tiên","body_md":"Chưa ai tạo chuyên mục nào"}' | jq -r .title)" "Thảo luận đầu tiên" "học viên mở được thảo luận ngay sau khi cài"
+eq "$(api GET /api/categories)" "[]" "học viên không quản lý được chuyên mục"
+login "$W/quantri" quantri
+eq "$(curl -sf -b "$W/quantri" "$SITE/api/categories" | jq -r --arg c "$C" 'any(.[]; .id == $c)')" true "quản trị LMS quản trị được khóa không ghi danh"
+eq "$(curl -s -o /dev/null -w '%{http_code}' -b "$W/quantri" -H "Origin: $SITE" -H 'Content-Type: application/json' -d '{"name":"Thông báo","posting":"staff"}' "$SITE/api/communities/$C/categories")" 201 "quản trị LMS tạo được chuyên mục"
 printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d >"$W/a.png"
 FILE="$(api POST "/api/communities/$C/attachments?name=anh.png" -H 'Content-Type: image/png' --data-binary "@$W/a.png" | jq -r .id)"
 eq "$(status "/api/attachments/$FILE")" 200 "tải tệp lên và tải về"

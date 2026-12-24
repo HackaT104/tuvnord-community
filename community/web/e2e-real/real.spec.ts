@@ -6,7 +6,7 @@ const B_QUESTION = "00000000-0000-7000-8000-0000000000b9";
 const COOKIE = "__Host-community_session";
 
 // Cookie __Host- bắt buộc Secure nên trình duyệt không nhận trên http://; gửi bằng header (cùng giá trị API kiểm tra).
-async function as(context: BrowserContext, n: 1 | 2 | 3 | 0) {
+async function as(context: BrowserContext, n: 1 | 2 | 3 | 9 | 0) {
   await context.setExtraHTTPHeaders(n === 0 ? {} : { cookie: `${COOKIE}=e2etoken${n}` });
 }
 
@@ -138,4 +138,45 @@ test("ảnh đại diện lưu trên máy chủ: người cùng cộng đồng t
   await expect(other.getByText(`${member_count} thành viên`).first()).toBeVisible();
   await lan.close();
   await mai.close();
+});
+
+test("Quản trị LMS không ghi danh vẫn quản lý chuyên mục và thấy mọi cộng đồng; học viên thì không", async ({ browser }) => {
+  const admin = await browser.newContext();
+  const lan = await browser.newContext();
+  await as(admin, 9);
+  await as(lan, 1);
+  const page = await admin.newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: /Tài khoản của/ }).click();
+  await page.getByRole("link", { name: "Quản lý chuyên mục" }).click();
+  await page.getByLabel("Cộng đồng", { exact: true }).selectOption(A);
+  const form = page.getByRole("form", { name: "Thêm chuyên mục" });
+  await form.getByLabel("Tên chuyên mục").fill("Thông báo khóa học");
+  await form.getByLabel("Ai được mở thảo luận").selectOption("staff");
+  await form.getByRole("button", { name: "Tạo chuyên mục" }).click();
+  await expect(page.getByRole("button", { name: "Sửa Thông báo khóa học" })).toBeVisible();
+  await page.goto(`/c/${A}/forum/new`);
+  await page.locator("#post-cat").selectOption({ label: "Thông báo khóa học" });
+  await page.getByLabel("Tiêu đề").fill("Lịch ôn tập tuần này");
+  await page.getByLabel(/Nội dung/).fill("Ôn chương 4.");
+  await page.getByRole("button", { name: "Đăng chủ đề" }).click();
+  await expect(page).toHaveURL(/\/t\//);
+  const url = page.url();
+  await page.goto(`/c/${A}/moderation`);
+  await page.getByRole("button", { name: "Nhật ký" }).click();
+  await expect(page.getByText('Tạo chuyên mục "Thông báo khóa học"')).toBeVisible();
+
+  // Học viên đọc được bài, nhưng không có chuyên mục đó khi đăng và không vào được trang quản lý.
+  const other = await lan.newPage();
+  await other.goto(url);
+  await expect(other.getByText("Ôn chương 4.")).toBeVisible();
+  await other.goto(`/c/${A}/forum/new`);
+  await expect(other.locator("#post-cat option")).toHaveText(["Thảo luận chung"]);
+  await other.getByRole("button", { name: /Tài khoản của/ }).click();
+  await expect(other.getByRole("link", { name: "Đổi ảnh đại diện" })).toBeVisible();
+  await expect(other.getByRole("link", { name: "Quản lý chuyên mục" })).toHaveCount(0);
+  await other.goto("/categories");
+  await expect(other.getByRole("alert")).toHaveText("Bạn không quản trị cộng đồng nào.");
+  await admin.close();
+  await lan.close();
 });

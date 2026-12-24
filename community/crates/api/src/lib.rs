@@ -161,6 +161,11 @@ pub fn router(state: AppState) -> Router {
             "/api/communities/{id}/categories",
             get(forum::list_categories).post(forum::create_category),
         )
+        .route("/api/categories", get(forum::list_managed))
+        .route(
+            "/api/categories/{id}",
+            axum::routing::patch(forum::update_category).delete(forum::delete_category),
+        )
         .route("/api/feed", get(feed::list))
         .route("/api/feed/highlights", get(feed::highlights))
         .route("/api/communities/{id}/topics", get(forum::list_topics))

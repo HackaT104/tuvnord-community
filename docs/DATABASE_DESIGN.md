@@ -164,4 +164,7 @@ Một hàng mỗi tệp; nội dung tệp nằm trên đĩa. `target_kind`/`targ
 `lms_avatars(lms_user_id, avatar)`: ảnh người dùng chọn ở LMS khi chưa có tài khoản Community (ADR-028). Trigger `users_take_lms_avatar` chuyển sang `users.avatar` lúc tài khoản được tạo và xóa dòng tạm, nên mỗi người chỉ có một nơi lưu. Role ứng dụng không đọc được bảng này; `community_avatar` chỉ gọi được `lms_avatar_get`, `lms_avatar_set`. Chỉ thêm, không sửa cột cũ, nên bản trước 0016 vẫn chạy. Dữ liệu cá nhân mới: id LMS và một số từ 1 đến 24, giữ tới khi người đó vào Community hoặc bỏ ảnh.
 
 ## Bổ sung migration 0017
-Mỗi cộng đồng có sẵn chuyên mục "Thảo luận chung" (`thao-luan-chung`, mọi thành viên đăng được), do trigger `communities_default_category` tạo, giống kênh "Chung" của chat. Cộng đồng có từ trước được thêm nếu chưa có chuyên mục nào mọi thành viên đăng được. Chưa có giao diện quản lý chuyên mục; API tạo (chỉ quản trị viên) đã có.
+Mỗi cộng đồng có sẵn chuyên mục "Thảo luận chung" (`thao-luan-chung`, mọi thành viên đăng được), do trigger `communities_default_category` tạo, giống kênh "Chung" của chat. Cộng đồng có từ trước được thêm nếu chưa có chuyên mục nào mọi thành viên đăng được. Quản trị viên quản lý chuyên mục ở `/categories`: tên không trùng trong một cộng đồng, chỉ xóa được chuyên mục chưa có bài, luôn còn ít nhất một.
+
+## Bổ sung migration 0018
+`memberships.source` thêm giá trị `lms_admin`; trigger `users_lms_admin` và `communities_lms_admins` giữ cho quản trị viên LMS là `admin` ở mọi cộng đồng (ADR-029). Đồng bộ ghi danh không ghi đè dòng `lms_admin`. `member_count` không đếm các dòng này, trừ cộng đồng chung.

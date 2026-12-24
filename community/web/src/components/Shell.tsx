@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Cover, Initials } from "@/components/Initials";
 import { Button } from "@/components/ui/button";
 import { call, fetchCommunities, type CommunitiesResult, type MeResult } from "@/lib/api";
+import { useManages } from "@/pages/CategoriesPage";
 import { ModLink } from "@/pages/ModerationPage";
 
 const CommunitiesCtx = createContext<CommunitiesResult | null>(null);
@@ -91,6 +92,7 @@ function Account({ id, name, role }: { id: string; name: string; role: string })
     document.addEventListener("focusin", out);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", out); document.removeEventListener("focusin", out); };
   }, [open]);
+  const manages = useManages();
   const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-soft";
   return (
     <div ref={box} role="region" aria-label="Tài khoản" className="relative">
@@ -102,6 +104,7 @@ function Account({ id, name, role }: { id: string; name: string; role: string })
         <div id="account-menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg">
           <p className="break-words px-3 pt-1 pb-2 text-sm font-bold">{name}</p>
           <Link to="/me/avatar" onClick={() => setOpen(false)} className={row}><Icon name="pen" />Đổi ảnh đại diện</Link>
+          {manages && <Link to="/categories" onClick={() => setOpen(false)} className={row}><Icon name="forum" />Quản lý chuyên mục</Link>}
           <button type="button" onClick={() => void logout()} className={row}><Icon name="logout" />Đăng xuất</button>
         </div>
       )}
