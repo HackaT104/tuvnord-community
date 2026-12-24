@@ -22,7 +22,7 @@ else bad "RAM khả dụng $MEM MB, cần ít nhất 2000 MB"; fi
 DISK=$(df -Pm / | awk 'NR==2{print $4}')
 if [ "$DISK" -ge 20000 ]; then ok "đĩa trống $((DISK / 1024)) GB"; else bad "đĩa trống $((DISK / 1024)) GB, cần 20 GB"; fi
 
-for p in 5433 8090 8092; do
+for p in 5433 8090 8092 8093; do
   # Lệnh ss lỗi thì phải là CHẶN, không được hiểu nhầm thành cổng trống.
   if ! L=$(ss -Hltn "sport = :$p" 2>/dev/null); then bad "không đọc được cổng $p (thiếu lệnh ss)"
   elif [ -n "$L" ]; then bad "cổng $p đã có chương trình khác dùng"; else ok "cổng $p còn trống"; fi

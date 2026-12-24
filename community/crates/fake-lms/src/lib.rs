@@ -196,9 +196,34 @@ fn random() -> String {
 pub fn router(lms: FakeLms) -> Router {
     Router::new()
         .route("/sso/authorize", get(form).post(submit))
+        .route("/api/v1/me", get(me))
         .route("/healthz", get(async || "ok"))
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024))
         .with_state(Arc::new(lms))
+}
+
+/// Như `/api/v1/me` của LMS thật. Cookie phiên của LMS giả chính là mật khẩu tài khoản thử.
+async fn me(State(s): State<Arc<FakeLms>>, h: axum::http::HeaderMap) -> Response {
+    let token = h
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("lms_session="))
+        .unwrap_or_default();
+    match sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM fake_lms.accounts WHERE password = $1 AND password <> ''",
+    )
+    .bind(token)
+    .fetch_optional(&s.pool)
+    .await
+    {
+        Ok(Some(id)) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            format!(r#"{{"id":"{id}"}}"#),
+        )
+            .into_response(),
+        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 #[derive(Deserialize)]

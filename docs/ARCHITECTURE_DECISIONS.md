@@ -94,3 +94,10 @@
 **Giữ nguyên:** dịch vụ, database và tên miền riêng (ADR-001, ADR-025). "Tích hợp" nằm ở tài khoản, dữ liệu ghi danh và menu, không gộp mã hay database.
 **Vì sao vẫn là tên miền riêng, không phải `lms…/community`:** LMS chạy nội dung SCORM của khóa học ngay trên tên miền của nó. Chung tên miền thì mã trong một gói SCORM đọc và đăng được bài bằng tài khoản người đang xem.
 **Đánh đổi:** không còn nơi đo tải và diễn tập sự cố tách khỏi người dùng thật. Bù lại bằng diễn tập trên CI, mở cho nhóm nhỏ trước, có ngưỡng tự tắt (`VPS_ROLLOUT_PLAN.md`).
+
+## ADR-027 — Dùng trang đăng nhập LMS có sẵn qua cầu đăng nhập, không sửa mã LMS
+**Bối cảnh:** chủ dự án yêu cầu không thay đổi LMS; mã LMS chưa có trên GitHub.
+**Quyết định:** dịch vụ `community-sso` nhận đúng đường dẫn `/sso/authorize` trên tên miền LMS (một dòng `import` trong Caddy), hỏi `/api/v1/me` của LMS bằng cookie phiên của người dùng, rồi ghi mã dùng một lần. Thay phần "LMS viết trang `/sso/authorize`" của ADR-025; phần còn lại giữ nguyên.
+**Bảo mật:** chỉ hỏi LMS ở 127.0.0.1; không giữ hay ghi log cookie; role `community_sso` chỉ thêm và xóa được mã; từ chối fetch và iframe từ nội dung SCORM; mặc định `off`, mở theo danh sách.
+**Đã cân nhắc:** cookie chung cho `.tuvnordvn.com` ⇒ phải sửa LMS và mở rộng chỗ SCORM với tới được. Đọc thẳng bảng phiên của LMS ⇒ phải chép lại luật hết hạn và khóa. Community tự nhận mật khẩu LMS ⇒ thêm một nơi có thể lộ mật khẩu.
+**Đánh đổi:** phụ thuộc dạng JSON của `/api/v1/me`; LMS đổi thì đăng nhập mới bị từ chối (không cho nhầm người). Sau khi đăng nhập LMS, người dùng phải bấm thêm một lần vì LMS chưa tự đưa về. Chưa có mục menu trong LMS.

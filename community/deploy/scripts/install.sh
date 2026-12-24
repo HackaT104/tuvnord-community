@@ -2,6 +2,8 @@
 # Chuẩn bị máy: gói hệ thống, người dùng, bí mật, PostgreSQL. Chạy lại vô hại: không ghi đè bí mật hay cấu hình đã có.
 # Dùng:  LMS_DATABASE_URL=postgres://community_reader:...@127.0.0.1:5432/lms \
 #        ./install.sh --domain community.example --lms-authorize-url https://lms.example/sso/authorize [--with-caddy]
+# Dùng trang đăng nhập LMS có sẵn: thêm biến SSO_DATABASE_URL=postgres://community_sso:...; khi đó --lms-authorize-url là
+# https://<tên miền LMS>/sso/authorize và cần một dòng import trong site LMS (caddy/lms-sso.caddy).
 # Địa chỉ LMS có mật khẩu nên nhận qua biến môi trường, không qua tham số (tham số ai trong máy cũng thấy).
 # --with-caddy: thêm dòng import vào /etc/caddy/Caddyfile và nạp lại. Không có cờ này thì script không đụng tới Caddy.
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -23,6 +25,8 @@ lock
 docker compose version >/dev/null 2>&1 || die "cần Docker và docker compose; cài trước theo tài liệu của Docker"
 
 say "gói hệ thống"
+# needrestart của Ubuntu tự khởi động lại các dịch vụ khác (LMS, Docker) sau khi cài gói. Máy dùng chung thì không được.
+export NEEDRESTART_SUSPEND=1
 # Dịch vụ cập nhật mẫu gốc của Ubuntu không biết khóa chung với trình quét; dùng community-freshclam thay thế.
 systemctl mask --now clamav-freshclam.service 2>/dev/null || systemctl mask clamav-freshclam.service
 apt-get update -qq
@@ -83,6 +87,23 @@ ALLOWED_ORIGIN=https://$DOMAIN
 ENV
   mv "$ETC/api.env.new" "$ETC/api.env"
 fi
+
+# Mặc định chưa mở cho ai: sửa SSO_MODE trong sso.env rồi khởi động lại community-sso.
+if [ -n "${SSO_DATABASE_URL:-}" ] && [ ! -s "$ETC/sso.env" ]; then
+  [ -n "$AUTHORIZE" ] || die "thiếu --lms-authorize-url"
+  cat >"$ETC/sso.env.new" <<ENV
+SSO_DATABASE_URL=$SSO_DATABASE_URL
+LMS_ME_URL=${LMS_ME_URL:-http://127.0.0.1:8080/api/v1/me}
+LMS_ME_ID_POINTER=${LMS_ME_ID_POINTER:-/id}
+LMS_COOKIE=${LMS_COOKIE:-lms_session}
+LMS_LOGIN_URL=${LMS_LOGIN_URL:-${AUTHORIZE%/sso/authorize}/login}
+COMMUNITY_CALLBACK_URL=https://$DOMAIN/auth/callback
+SSO_MODE=off
+SSO_PILOT_USERS=
+ENV
+  mv "$ETC/sso.env.new" "$ETC/sso.env"
+fi
+install -m 644 "$HERE/caddy/lms-sso.caddy" "$ETC/lms-sso.caddy"
 
 say "Caddy"
 sed "s/__DOMAIN__/$DOMAIN/" "$HERE/caddy/community.caddy" >"$ETC/community.caddy"

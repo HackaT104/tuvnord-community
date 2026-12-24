@@ -161,7 +161,7 @@ jobs:
       - name: Build release (CPU baseline; danh sách thư viện nằm trong binary)
         run: |
           command -v cargo-auditable || cargo install --locked cargo-auditable
-          cargo auditable build --release --locked -p community-api -p community-scan -p store -p fake-lms
+          cargo auditable build --release --locked -p community-api -p community-scan -p community-sso -p store -p fake-lms
       - run: npm ci && npm run build
         working-directory: community/web
       - name: Đóng gói

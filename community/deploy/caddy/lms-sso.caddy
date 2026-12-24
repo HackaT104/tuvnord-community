@@ -1,0 +1,7 @@
+# Đặt MỘT dòng `import /etc/community/lms-sso.caddy` vào trong site của LMS. Đúng một đường dẫn đi sang cầu đăng nhập;
+# mọi đường dẫn khác của LMS như cũ. Bỏ dòng import là gỡ xong.
+handle /sso/authorize {
+	# Mã đăng nhập nằm trong header Location của phản hồi.
+	log_skip
+	reverse_proxy 127.0.0.1:8093
+}

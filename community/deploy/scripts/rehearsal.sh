@@ -122,6 +122,42 @@ eq "$(status "/api/attachments/$FILE")" 200 "tải tệp lên và tải về"
 eq "$(head -c 7000000 /dev/zero | curl -s -b "$W/jar" -H "Origin: $SITE" -o /dev/null -w '%{http_code}' --data-binary @- "$SITE/api/communities/$C/attachments?name=to.png")" 413 "tệp quá lớn bị chặn"
 eq "$(psqlc -d community -c "SELECT count(*) FROM rate_limits WHERE bucket LIKE 'login:ip:127.0.0.1%'")" 1 "API thấy đúng địa chỉ người dùng qua Caddy"
 
+step "Dùng trang đăng nhập LMS có sẵn (community-sso)"
+L=lms.test
+echo "127.0.0.1 $L" >>/etc/hosts
+eq "$(systemctl is-active community-sso || true)" inactive "chưa cấu hình thì cầu đăng nhập không chạy"
+echo "ALTER ROLE community_sso PASSWORD '$READER'" | psqlc
+SSO_DATABASE_URL="postgres://community_sso:$READER@127.0.0.1:5433/fake_lms" LMS_ME_URL=http://127.0.0.1:8091/api/v1/me \
+  "$W/a/deploy/scripts/install.sh" --domain "$H" --lms-authorize-url "https://$L/sso/authorize" >/dev/null
+eq "$(stat -c '%a %U' /etc/community/sso.env)" "600 root" "tệp bí mật chỉ root đọc được"
+# LMS giả tự có /sso/authorize; cầu phải thắng dù site LMS có reverse_proxy cho mọi đường dẫn.
+printf '\n%s {\n\timport /etc/community/lms-sso.caddy\n\treverse_proxy 127.0.0.1:8091\n}\n' "$L" >>/etc/caddy/Caddyfile
+runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1
+systemctl reload caddy
+systemctl restart community-sso
+sleep 2
+LMSPW="$(awk '$1=="hocvien2" {print $2}' "$W/logins")"
+# In mã HTTP rồi địa chỉ chuyển tới; $1 = cookie phiên LMS.
+sso() {
+  local loc
+  rm -f "$W/sso"
+  loc="$(curl -sf -c "$W/sso" -o /dev/null -w '%{redirect_url}' "$SITE/auth/login")"
+  curl -s -o "$W/out" -w '%{http_code} %{redirect_url}' -H "Cookie: lms_session=$1" "https://$L/sso/authorize?${loc#*\?}"
+}
+eq "$(sso "$LMSPW")" "403 " "mặc định chưa mở cho ai"
+sed -i "s/^SSO_MODE=.*/SSO_MODE=pilot/; s/^SSO_PILOT_USERS=.*/SSO_PILOT_USERS=$(psqlc -d fake_lms -c "SELECT id FROM fake_lms.accounts WHERE login='hocvien2'")/" /etc/community/sso.env
+systemctl restart community-sso
+sleep 2
+eq "$(sso sai)" "401 " "chưa đăng nhập LMS thì không có mã"
+that "được chỉ tới trang đăng nhập LMS" grep -q "https://$L/login" "$W/out"
+eq "$(sso "$(awk '$1=="hocvien1" {print $2}' "$W/logins")")" "403 " "ngoài nhóm thử thì không vào được"
+R="$(sso "$LMSPW")"
+eq "${R%%\?*}" "303 $SITE/auth/callback" "đã đăng nhập LMS thì được chuyển thẳng vào Community"
+curl -sf -b "$W/sso" -c "$W/sso" -o /dev/null "${R#303 }"
+eq "$(curl -s -b "$W/sso" "$SITE/api/me" | jq -r .display_name)" "Học viên Thử 2" "đúng người, không hỏi mật khẩu lần nào"
+eq "$(curl -s -o /dev/null -w '%{http_code}' "https://$L/healthz")" 200 "các đường dẫn khác của LMS như cũ"
+ps -o rss= -C community-sso
+
 step "Sao lưu"
 systemctl start community-backup.service
 B="$(find /var/backups/community -mindepth 1 -maxdepth 1 | sort | tail -1)"

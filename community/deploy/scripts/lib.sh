@@ -55,9 +55,11 @@ activate() {
   systemctl daemon-reload
   # Đổi symlink nguyên tử: Caddy và systemd không bao giờ thấy lúc thiếu.
   ln -sfn "$1" "$BASE/.current.new" && mv -T "$BASE/.current.new" "$BASE/current"
-  systemctl enable -q community-api community-scan community-backup.timer community-check.timer community-freshclam.timer
+  systemctl enable -q community-api community-scan community-sso community-backup.timer community-check.timer community-freshclam.timer
   systemctl start community-backup.timer community-check.timer community-freshclam.timer
   systemctl restart community-api community-scan
+  # Không có sso.env thì unit tự bỏ qua. Bản cũ chưa có cầu đăng nhập thì dừng nó thay vì để lỗi lặp.
+  if [ -x "$1/bin/community-sso" ]; then systemctl restart community-sso; else systemctl stop community-sso 2>/dev/null || true; fi
   # Máy mới chưa có bộ mẫu: tải ngay (chạy nền), không đợi tới đêm. Chưa có mẫu thì mọi PDF đều bị khóa.
   [ -n "$(find /var/lib/clamav -name 'main.c?d')" ] || systemctl start --no-block community-freshclam
 }

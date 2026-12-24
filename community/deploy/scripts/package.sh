@@ -8,7 +8,7 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 D="$T/community-$VER"
 mkdir -p "$D/bin"
-for b in community-api community-scan community-migrate; do install -m 755 "$ROOT/target/release/$b" "$D/bin/"; done
+for b in community-api community-scan community-migrate community-sso; do install -m 755 "$ROOT/target/release/$b" "$D/bin/"; done
 cp -R "$ROOT/web/dist" "$D/web"
 cp -R "$ROOT/deploy" "$D/deploy"
 rm -f "$D/deploy/scripts/package.sh" "$D"/deploy/scripts/rehearsal*.sh

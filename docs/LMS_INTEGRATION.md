@@ -1,5 +1,7 @@
 # Tích hợp với LMS
 
+> **Đợt mở thử dùng `community-sso` (ADR-027):** không cần sửa mã LMS. Mục 2.3 và mục 7 chỉ dùng nếu sau này LMS tự viết trang `/sso/authorize`.
+
 **Trạng thái:** Community đã chạy theo tài liệu này với LMS giả trên PostgreSQL thật. **Chưa** ai phía LMS xác nhận và mã LMS chưa được xem. Tài liệu này viết để gửi người phụ trách LMS.
 
 ## 1. Cách làm

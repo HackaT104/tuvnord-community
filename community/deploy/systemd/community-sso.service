@@ -1,0 +1,46 @@
+# Cầu đăng nhập: nhận người đã đăng nhập LMS vào Community (crates/sso). Chỉ chạy khi đã có cấu hình.
+[Unit]
+Description=TUV NORD Learning Community - LMS sign-in bridge
+After=network.target docker.service
+ConditionPathExists=/etc/community/sso.env
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+Environment=RUST_LOG=info BIND=127.0.0.1:8093
+EnvironmentFile=/etc/community/sso.env
+ExecStart=/opt/community/current/bin/community-sso
+Restart=always
+RestartSec=3
+MemoryMax=64M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=32
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+InaccessiblePaths=-/run/systemd/resolve -/run/dbus -/run/docker.sock -/var/lib/community -/var/lib/lms
+RestrictAddressFamilies=AF_INET AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

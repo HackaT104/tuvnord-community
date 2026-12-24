@@ -16,6 +16,7 @@ bad() { printf '%s\t%s\n' "$1" "$2" >>"$P"; } # khóa ổn định, nội dung
 
 systemctl is-active -q community-api || bad api "community-api không chạy"
 systemctl is-active -q community-scan || bad scan "community-scan không chạy: PDF mới sẽ bị khóa"
+[ ! -s "$ETC/sso.env" ] || systemctl is-active -q community-sso || bad sso "community-sso không chạy: không ai đăng nhập mới được"
 wait_ready 3 || bad ready "API không sẵn sàng (/readyz)"
 if M="$(curl -sf -m 5 http://127.0.0.1:8092/metrics)"; then
   v() { awk -v n="$1" '$1==n {printf "%d", $2; f=1} END {if (!f) print 0}' <<<"$M"; }

@@ -1,0 +1,24 @@
+[package]
+name = "community-sso"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+[dependencies]
+lms-contract = { path = "../lms" }
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rand = "0.9"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+[dev-dependencies]
+fake-lms = { path = "../fake-lms" }
+tower = { version = "0.5", features = ["util"] }

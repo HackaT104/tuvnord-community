@@ -18,8 +18,23 @@ EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'community_reader' AND rolcanlogin AND rolconnlimit = 4) THEN
-    ALTER ROLE community_reader LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE CONNECTION LIMIT 4;
+    -- Không nhắc tới SUPERUSER/BYPASSRLS: role mới vốn không có, và ở Supabase `postgres` không phải superuser nên nhắc tới là lỗi.
+    ALTER ROLE community_reader LOGIN CONNECTION LIMIT 4;
   END IF;
 END $$;
 GRANT USAGE ON SCHEMA community_export TO community_reader;
 GRANT SELECT ON community_export.users, community_export.enrollments, community_export.sso_codes TO community_reader;
+
+-- Cầu đăng nhập community-sso: chỉ thêm và dọn mã đăng nhập, không đọc được người dùng hay ghi danh.
+-- Mật khẩu đặt riêng: ALTER ROLE community_sso PASSWORD '...'
+DO $$ BEGIN
+  CREATE ROLE community_sso;
+EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'community_sso' AND rolcanlogin AND rolconnlimit = 4) THEN
+    ALTER ROLE community_sso LOGIN CONNECTION LIMIT 4;
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA community_export TO community_sso;
+GRANT INSERT, DELETE, SELECT (expires_at) ON community_export.sso_codes TO community_sso;
