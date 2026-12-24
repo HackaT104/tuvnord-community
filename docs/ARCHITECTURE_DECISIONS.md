@@ -88,3 +88,9 @@
 **Quyết định:** LMS xuất hai view và một bảng mã đăng nhập trong schema `community_export`; Community đọc bằng role `community_reader`. Đăng nhập vẫn theo luồng `state` + PKCE. Mã chỉ dùng một lần nhờ bảng `sso_used_codes` ở phía Community, vì Community không ghi được vào LMS.
 **Đã cân nhắc:** gộp vào database LMS ⇒ migration, sao lưu và sự cố của hai bên dính vào nhau. API HTTP có chữ ký HMAC (đã viết rồi bỏ) ⇒ LMS phải viết và bảo trì thêm hai API cùng khóa bí mật. Đọc thẳng bảng gốc ⇒ LMS không sửa được bảng mà không làm hỏng Community.
 **Đánh đổi:** Community phụ thuộc vào database LMS lúc đăng nhập và đồng bộ; lộ mật khẩu role đọc thì lộ tên, vai trò và ghi danh của mọi người dùng (không có email hay mật khẩu). Sai verifier không còn làm mã bị hủy, nhưng mã sống 60 giây và vẫn cần verifier nằm trong cookie của đúng trình duyệt.
+
+## ADR-026 — Community chạy chung VPS với LMS, không dựng máy staging riêng
+**Quyết định (chủ dự án, 2026-12-24):** Community cài trên VPS đang chạy LMS và gắn vào LMS như một phần của hệ thống. Thay đề xuất S1 của `PHASE5_STAGING_PLAN.md`.
+**Giữ nguyên:** dịch vụ, database và tên miền riêng (ADR-001, ADR-025). "Tích hợp" nằm ở tài khoản, dữ liệu ghi danh và menu, không gộp mã hay database.
+**Vì sao vẫn là tên miền riêng, không phải `lms…/community`:** LMS chạy nội dung SCORM của khóa học ngay trên tên miền của nó. Chung tên miền thì mã trong một gói SCORM đọc và đăng được bài bằng tài khoản người đang xem.
+**Đánh đổi:** không còn nơi đo tải và diễn tập sự cố tách khỏi người dùng thật. Bù lại bằng diễn tập trên CI, mở cho nhóm nhỏ trước, có ngưỡng tự tắt (`VPS_ROLLOUT_PLAN.md`).

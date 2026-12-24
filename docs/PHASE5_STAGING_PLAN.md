@@ -1,6 +1,6 @@
 # Phase 5 — Kế hoạch dựng staging
 
-**Trạng thái:** chờ duyệt. Chưa thuê máy, chưa chạm VPS, DNS, Caddy hay LMS thật.
+**Trạng thái:** ST0–ST2 đã xong. ST3–ST6 thay bằng `VPS_ROLLOUT_PLAN.md`: chủ dự án chọn chạy chung VPS với LMS (ADR-026).
 
 ## 1. Mục tiêu
 Trả lời bằng số đo bốn câu hỏi trước khi bàn tới production:
