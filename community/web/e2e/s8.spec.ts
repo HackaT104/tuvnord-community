@@ -178,13 +178,15 @@ test("thanh trên thu gọn khi cuộn quá 24px, kể cả khi chỉ một khun
     await expect(page.getByLabel("Tài khoản").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     const full = await bar(page);
+    const main = () => page.locator("#main").evaluate((e) => e.getBoundingClientRect().y + scrollY);
+    const at = await main();
     await page.mouse.move(x, 450);
     await page.mouse.wheel(0, 20);
     await page.waitForTimeout(350);
     expect(await bar(page), `chưa quá 24px ở ${width} ${url}`).toEqual(full);
     await page.mouse.wheel(0, 200);
     await expect.poll(() => bar(page), { message: `thu gọn ở ${width} ${url}` }).toEqual({ ...full, y: 8, h: 56, radius: 16 });
-    if (width >= 1024 && url !== "/") expect((await page.locator("#main").boundingBox())!.y).toBeGreaterThanOrEqual(64);
+    expect(Math.abs(await main() - at), `nội dung bị dịch ở ${width} ${url}`).toBeLessThanOrEqual(0.5);
     await page.mouse.wheel(0, -1000);
     await expect.poll(() => bar(page), { message: `mở lại ở ${width} ${url}` }).toEqual(full);
   }

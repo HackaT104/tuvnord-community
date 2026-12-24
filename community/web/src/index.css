@@ -58,15 +58,16 @@
 /* Kích thước thanh điều hướng lấy đúng số đo của LMS (DESIGN_SYSTEM.md §4). Đổi ở đây thì phải đổi cả bên LMS.
    --sb: từ lg phần cuộn nằm trong khung nội dung nên trang không có thanh cuộn như LMS; chừa chỗ đó ra để hai thanh cùng tâm. */
 .topbar {
-  --side: clamp(12px, 3vw, 32px); --top: clamp(12px, 1.6vw, 24px); --sb: 0px;
+  --side: clamp(12px, 3vw, 32px); --rest: clamp(12px, 1.6vw, 24px); --top: var(--rest); --tall: 64px; --sb: 0px;
   --w: min(84rem, 100% - var(--sb) - 2 * var(--side));
   width: var(--w); margin: var(--top) 0 0 calc((100% - var(--sb) - var(--w)) / 2);
-  min-height: 64px; padding: 8px 12px 8px 20px; border-radius: 20px;
+  min-height: var(--tall); padding: 8px 12px 8px 20px; border-radius: 20px;
   transition: margin 0.25s ease, top 0.25s ease, min-height 0.25s ease, padding 0.25s ease, border-radius 0.25s ease;
 }
-@media (max-width: 39.99rem) { .topbar { --side: 12px; min-height: 58px; padding: 4px 8px 4px 14px; border-radius: 16px; } }
+@media (max-width: 39.99rem) { .topbar { --side: 12px; --tall: 58px; padding: 4px 8px 4px 14px; border-radius: 16px; } }
 @media (min-width: 64rem) { .topbar[data-panes] { --sb: var(--scrollbar, 0px); } }
-.topbar[data-compact] { --top: 8px; min-height: 56px; padding-block: 4px; border-radius: 16px; }
+/* Lề dưới bù đúng phần thanh nhỏ đi: nội dung đứng yên, chữ đang đọc không bị dịch. */
+.topbar[data-compact] { --top: 8px; margin-bottom: calc(var(--rest) - 8px + var(--tall) - 56px); min-height: 56px; padding-block: 4px; border-radius: 16px; }
 /* Thanh dính ở đầu màn hình: phần tử được focus bằng bàn phím không bị nó che. */
 @media (max-width: 63.99rem) { html { scroll-padding-top: 5.5rem; } }
 

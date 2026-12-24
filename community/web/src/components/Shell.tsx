@@ -204,11 +204,9 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
 
 /**
  * Thu gọn thanh trên khi đã cuộn quá 24px, dù cuộn cả trang hay một khung trong nội dung (khung cuộn sau cùng quyết định). Đổi trang thì về như đầu.
- * - Chỉ tính sau khi người dùng chạm vào trang: khung chat tự cuộn xuống cuối lúc mở.
- * - Thanh thấp đi thì khung cao lên, nên khung chỉ cuộn được một chút thì bỏ qua; nếu không nó bật qua bật lại.
- * - Trong chat chỉ thu, không mở lại: đầu khung tin là lúc tải tin cũ, không phải đầu trang.
+ * Chỉ tính sau khi người dùng chạm vào trang: khung chat tự cuộn xuống cuối lúc mở.
  */
-function useCompact(main: React.RefObject<HTMLElement | null>, path: string, chat: boolean): boolean {
+function useCompact(main: React.RefObject<HTMLElement | null>, path: string): boolean {
   const [at, setAt] = useState<string | null>(null);
   useEffect(() => {
     let used = false;
@@ -217,15 +215,15 @@ function useCompact(main: React.RefObject<HTMLElement | null>, path: string, cha
     const scroll = (e: Event) => {
       const el = e.target instanceof Element ? e.target : document.documentElement;
       if (!used || (el !== document.documentElement && (!main.current?.contains(el) || el.matches("textarea, [role=listbox]")))) return;
-      if (el !== last && el.scrollHeight - el.clientHeight < 96) return;
+      if (el !== last && el.scrollHeight <= el.clientHeight) return; // khối mã cuộn ngang
       last = el;
-      if (el.scrollTop > 24) setAt(path); else if (!chat) setAt(null);
+      setAt(el.scrollTop > 24 ? path : null);
     };
     const inputs = ["wheel", "touchmove", "pointerdown", "keydown"];
     inputs.forEach((t) => document.addEventListener(t, use, { passive: true, capture: true }));
     document.addEventListener("scroll", scroll, { passive: true, capture: true });
     return () => { inputs.forEach((t) => document.removeEventListener(t, use, { capture: true })); document.removeEventListener("scroll", scroll, { capture: true }); };
-  }, [main, path, chat]);
+  }, [main, path]);
   return at === path;
 }
 
@@ -262,7 +260,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   // Trang chủ: thanh kính nổi đè lên ảnh đầu trang, nội dung cuộn bên dưới nó.
   const home = loc.pathname === "/";
   const bar = useRef<HTMLElement>(null);
-  const compact = useCompact(mainRef, loc.pathname, chat);
+  const compact = useCompact(mainRef, loc.pathname);
   useScrollbarWidth(bar);
 
   useEffect(() => {
