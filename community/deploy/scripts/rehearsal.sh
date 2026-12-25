@@ -177,8 +177,8 @@ eq "$N" 24 "đủ 24 ảnh, đúng số thứ tự như giao diện Community"
 # Tắt cầu: đường dẫn nào đi sang cầu thì 502, còn lại do LMS trả lời.
 systemctl stop community-sso
 via() { local p; for p in "$@"; do curl -s -o /dev/null -w '%{http_code} ' "https://$L$p"; done; }
-eq "$(via /sso/authorize /sso/avatar /sso/avatars/1.webp /sso/avatars/24.webp)" "502 502 502 502 " "đúng các đường dẫn đã khai đi sang cầu"
-eq "$(via /sso/avatars/0.webp /sso/avatars/25.webp /sso/avatars/01.webp /sso/avatars/ /sso/avatarx /sso/avatar/x /sso/khac)" "404 404 404 404 404 404 404 " "không mở cả /sso/*"
+eq "$(via /sso/authorize /sso/avatar /sso/unread /sso/avatars/1.webp /sso/avatars/24.webp)" "502 502 502 502 502 " "đúng các đường dẫn đã khai đi sang cầu"
+eq "$(via /sso/avatars/0.webp /sso/avatars/25.webp /sso/avatars/01.webp /sso/avatars/ /sso/avatarx /sso/avatar/x /sso/unread/x /sso/khac)" "404 404 404 404 404 404 404 404 " "không mở cả /sso/*"
 systemctl start community-sso
 sleep 2
 R="$(sso "$LMSPW")"
@@ -191,6 +191,16 @@ eq "$(shown)" 12 "lần đầu vào Community thấy đúng ảnh đã chọn �
 curl -sf -o /dev/null -b "$W/sso" -X PUT -H "Origin: $SITE" -H 'Content-Type: application/json' -d '{"avatar":7}' "$SITE/api/me/avatar"
 eq "$(avatar "$LMSPW")" '{"avatar":7} 200' "đổi ở Community thì LMS thấy"
 eq "$(choose "$LMSPW" 9) $(shown)" '{"avatar":9} 200 9' "đổi ở LMS thì Community thấy"
+# Số chưa đọc cho LMS: đúng bằng tổng hai số trên giao diện Community.
+unread() { curl -s -w ' %{http_code}' -H "Cookie: lms_session=$1" -H 'Sec-Fetch-Site: same-origin' "https://$L/sso/unread"; }
+mine() { psqlc -d community -c "SELECT count(*) FROM $1 WHERE user_id = '$ME2'"; }
+psqlc -d community -c "INSERT INTO notifications(user_id, community_id, type, object_kind, object_id) SELECT '$ME2', community_id, 'moderated_restore', 'question', gen_random_uuid() FROM memberships WHERE user_id = '$ME2' LIMIT 1"
+S0="$(mine sessions)"
+N="$(curl -s -b "$W/sso" "$SITE/api/unread" | jq '[.[] | .notifications + .messages] | add')"
+that "có thông báo chưa đọc để kiểm" test "$N" -ge 1
+eq "$(unread "$LMSPW")" "{\"unread\":$N} 200" "LMS đọc được số chưa đọc, đúng bằng số ở Community"
+eq "$(unread sai | tail -c 3) $(unread "$(awk '$1=="hocvien1" {print $2}' "$W/logins")")" '401 {"unread":0} 200' "chưa đăng nhập: 401; ngoài nhóm thử: 0"
+eq "$(mine sessions)" "$S0" "hỏi số chưa đọc không tạo phiên Community"
 eq "$(curl -s -o /dev/null -w '%{http_code}' "https://$L/healthz")" 200 "các đường dẫn khác của LMS như cũ"
 ps -o rss= -C community-sso
 

@@ -122,6 +122,17 @@ impl W {
     async fn inbox(&self, p: &Person) -> Value {
         let (st, v) = call(&self.e.app, "GET", "/api/notifications", Some(p), None).await;
         assert_eq!(st, StatusCode::OK, "{v}");
+        // Hai cách đếm viết riêng (notify.rs và migration 0020) phải luôn bằng nhau.
+        let by = call(&self.e.app, "GET", "/api/unread", Some(p), None)
+            .await
+            .1;
+        let sum: i64 = by
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["notifications"].as_i64().unwrap())
+            .sum();
+        assert_eq!(v["unread_count"], sum, "{by}");
         v
     }
     async fn types(&self, p: &Person) -> Vec<String> {

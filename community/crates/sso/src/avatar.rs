@@ -38,7 +38,15 @@ const BODY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Số lần của mỗi người trong phút này. Hết phút thì xóa cả bảng nên bộ nhớ không tăng mãi.
 pub(crate) struct Limiter(Mutex<Window>);
-type Window = (Instant, HashMap<(Uuid, bool), u32>);
+type Window = (Instant, HashMap<(Uuid, Kind), u32>);
+
+/// Mỗi loại đếm riêng: trang LMS hỏi số chưa đọc nhiều không làm hết lượt của ảnh đại diện.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Kind {
+    Read,
+    Write,
+    Unread,
+}
 
 impl Default for Limiter {
     fn default() -> Self {
@@ -47,14 +55,14 @@ impl Default for Limiter {
 }
 
 impl Limiter {
-    fn allow(&self, user: Uuid, write: bool) -> bool {
+    pub(crate) fn allow(&self, user: Uuid, kind: Kind) -> bool {
         let mut g = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if g.0.elapsed() >= WINDOW {
             *g = (Instant::now(), HashMap::new());
         }
-        let n = g.1.entry((user, write)).or_default();
+        let n = g.1.entry((user, kind)).or_default();
         *n += 1;
-        *n <= if write { WRITES } else { READS }
+        *n <= if kind == Kind::Write { WRITES } else { READS }
     }
 }
 
@@ -66,7 +74,7 @@ struct Choice {
     avatar: Option<i16>,
 }
 
-enum Fail {
+pub(crate) enum Fail {
     Invalid,
     Anonymous,
     Foreign,
@@ -120,7 +128,7 @@ impl IntoResponse for Fail {
 
 impl Sso {
     /// Người đang đăng nhập LMS, đã qua SSO_MODE và giới hạn tần suất; kèm kết nối tới database Community.
-    async fn avatar_user(&self, h: &HeaderMap, write: bool) -> Result<(Uuid, &PgPool), Fail> {
+    async fn avatar_user(&self, h: &HeaderMap, kind: Kind) -> Result<(Uuid, &PgPool), Fail> {
         if self.cfg.mode == Mode::Off {
             return Err(Fail::Refused);
         }
@@ -136,7 +144,7 @@ impl Sso {
         if !self.cfg.mode.allows(user) {
             return Err(Fail::Refused);
         }
-        if !self.limiter.allow(user, write) {
+        if !self.limiter.allow(user, kind) {
             return Err(Fail::TooFast);
         }
         let Some(pool) = &self.cfg.avatars else {
@@ -147,13 +155,10 @@ impl Sso {
     }
 
     async fn avatar_get(&self, h: &HeaderMap) -> Result<Json<Choice>, Fail> {
-        // Trang khác không đọc được câu trả lời, nhưng cũng không có lý do gì để hỏi. `none` = gõ thẳng địa chỉ.
-        if h.get("sec-fetch-site")
-            .is_some_and(|v| v != "same-origin" && v != "none")
-        {
+        if foreign(h) {
             return Err(Fail::Foreign);
         }
-        let (user, pool) = self.avatar_user(h, false).await?;
+        let (user, pool) = self.avatar_user(h, Kind::Read).await?;
         let row: Option<(Option<i16>, bool)> =
             sqlx::query_as("SELECT avatar, locked FROM lms_avatar_get($1)")
                 .bind(user)
@@ -175,7 +180,7 @@ impl Sso {
         if !is_json(h) {
             return Err(Fail::Invalid);
         }
-        let (user, pool) = self.avatar_user(h, true).await?;
+        let (user, pool) = self.avatar_user(h, Kind::Write).await?;
         let body = tokio::time::timeout(BODY_TIMEOUT, to_bytes(body, BODY_MAX))
             .await
             .map_err(|_| Fail::Invalid)?
@@ -200,6 +205,12 @@ impl Sso {
     }
 }
 
+/// Trang khác không đọc được câu trả lời, nhưng cũng không có lý do gì để hỏi. `none` = gõ thẳng địa chỉ.
+pub(crate) fn foreign(h: &HeaderMap) -> bool {
+    h.get("sec-fetch-site")
+        .is_some_and(|v| v != "same-origin" && v != "none")
+}
+
 fn db_down(e: sqlx::Error) -> Fail {
     tracing::error!(error = %e, "ảnh đại diện: database Community lỗi");
     Fail::Unavailable
@@ -220,7 +231,7 @@ pub(crate) async fn put(State(s): State<Arc<Sso>>, h: HeaderMap, body: Body) -> 
     private(s.avatar_put(&h, body).await)
 }
 
-fn private(r: impl IntoResponse) -> Response {
+pub(crate) fn private(r: impl IntoResponse) -> Response {
     let mut r = r.into_response();
     let h = r.headers_mut();
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));

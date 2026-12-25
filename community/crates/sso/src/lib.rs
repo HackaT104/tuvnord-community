@@ -1,9 +1,10 @@
 //! Cầu đăng nhập: dùng phiên LMS có sẵn (cookie) để vào Community mà không sửa mã LMS.
 //!
-//! Chạy sau Caddy, ở vài đường dẫn cố định trên tên miền LMS (`/sso/authorize`, và ảnh đại diện ở `avatar.rs`) nên trình duyệt gửi kèm cookie phiên LMS.
+//! Chạy sau Caddy, ở vài đường dẫn cố định trên tên miền LMS (`/sso/authorize`, ảnh đại diện ở `avatar.rs`, số chưa đọc ở `unread.rs`) nên trình duyệt gửi kèm cookie phiên LMS.
 //! Hỏi `GET /api/v1/me` của LMS xem phiên đó là ai (LMS tự kiểm hạn, thu hồi, khóa), rồi ghi mã dùng một lần vào
 //! `community_export.sso_codes`. Không đọc mật khẩu, không đọc bảng phiên của LMS, không giữ hay ghi log cookie.
 mod avatar;
+mod unread;
 
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
@@ -65,7 +66,7 @@ impl Mode {
 pub struct Config {
     /// Role chỉ thêm/xóa được mã đăng nhập (deploy/lms/community_export.sql).
     pub pool: PgPool,
-    /// Database Community, role `community_avatar`. None = ảnh đại diện trả 503, đăng nhập vẫn chạy.
+    /// Database Community, role `community_avatar`. None = ảnh đại diện và số chưa đọc trả 503, đăng nhập vẫn chạy.
     pub avatars: Option<PgPool>,
     /// `http://127.0.0.1:8080/api/v1/me`
     pub me_url: String,
@@ -352,6 +353,7 @@ pub fn router(s: Sso) -> Router {
         .route("/sso/authorize", get(handler))
         .route("/sso/avatar", get(avatar::get).put(avatar::put))
         .route("/sso/avatars/{file}", get(avatar::image))
+        .route("/sso/unread", get(unread::get))
         .route("/healthz", get(async || "ok"))
         .with_state(Arc::new(s))
 }

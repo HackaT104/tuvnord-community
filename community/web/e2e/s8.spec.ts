@@ -27,7 +27,7 @@ async function mockAll(page: Page) {
   await r("**/api/me", ME);
   await r("**/api/communities", COMMS);
   await r(/\/api\/avatars\?.*/, [{ user_id: "u2", avatar: 7 }]);
-  await r("**/api/notifications/unread-count", { unread_count: 2 });
+  await r("**/api/unread", [{ community_id: "c1", notifications: 2, messages: 1 }]);
   await r(/\/api\/notifications(\?.*)?$/, NOTES);
   await r(/\/api\/communities\/c1\/questions(\?.*)?$/, { items: [Q(1), Q(2), Q(3, { status: "closed" })], next_cursor: "x" });
   await r("**/api/communities/c1/tags", TAGS);
@@ -54,7 +54,7 @@ async function mockAll(page: Page) {
 
 const PAGES: [string, string, string][] = [
   ["Trang chủ", "/", "Bảng tin số 1: phạm vi ISMS"],
-  ["Tất cả cộng đồng", "/groups", "Công ty ABC"],
+  ["Tất cả cộng đồng", "/groups", "Chọn một cộng đồng"],
   ["Ảnh đại diện", "/me/avatar", "sẽ thấy ảnh này cạnh tên bạn"],
   ["Hỏi & Đáp", "/c/c1", "Làm thế nào để đánh giá rủi ro tài sản thông tin số 1?"],
   ["Đặt câu hỏi", "/c/c1/ask", "Đăng câu hỏi"],
@@ -117,14 +117,14 @@ const bar = (page: Page) => page.locator("header.topbar").evaluate((h) => { cons
 
 test("thanh trên: cùng kích thước với LMS, một dòng, không tràn ở mọi cỡ màn hình", async ({ page }) => {
   await mockAll(page);
-  await page.route("**/api/chat/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
-  await page.route("**/api/notifications/unread-count", (r) => r.fulfill({ json: { unread_count: 120 } }));
+  await page.route("**/api/unread", (r) => r.fulfill({ json: [{ community_id: "c1", notifications: 120, messages: 100 }, { community_id: "c2", notifications: 0, messages: 20 }] }));
   await page.route("**/api/me", (r) => r.fulfill({ json: { id: "u1", display_name: "Nguyễn Hoàng Thị Phương Quỳnh Anh", role: "super_admin" } }));
   for (const [width, x, y, w, h, radius] of LMS_BAR) {
     await page.setViewportSize({ width, height: 800 });
     for (const url of ["/", "/c/c1", "/c/c1/chat"]) {
       await page.goto(url);
       await expect(page.getByRole("link", { name: "Thông báo, 120 chưa đọc" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Tin nhắn, 120 chưa đọc" })).toBeVisible();
       const at = `${width} ${url}`;
       const b = await bar(page);
       for (const [k, want] of Object.entries({ x, y, w, h, radius })) expect(Math.abs(b[k as keyof typeof b] - want), `${k} ở ${at}: ${JSON.stringify(b)}`).toBeLessThanOrEqual(1);
@@ -135,24 +135,22 @@ test("thanh trên: cùng kích thước với LMS, một dòng, không tràn ở
     }
     const nav = page.getByRole("navigation", { name: "Chính" });
     await expect(nav).toBeVisible({ visible: width >= 1280 });
-    await expect(page.getByRole("button", { name: "Cộng đồng" })).toBeVisible({ visible: width < 1280 });
+    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible({ visible: width < 1280 });
     if (width < 1280) continue;
-    await expect(nav.getByText("99+")).toBeVisible();
-    const lms = nav.getByRole("link", { name: "Learning Portal" });
-    await expect(lms).toHaveAttribute("href", "/auth/lms");
+    const last = nav.getByRole("link", { name: "Thư viện" });
     expect(await nav.evaluate((e) => e.scrollWidth - e.clientWidth), `menu tràn ở ${width}`).toBeLessThanOrEqual(0);
-    expect((await lms.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; })), `chữ xuống dòng ở ${width}`).toBeLessThan(25);
-    await nav.getByRole("link", { name: /Tin nhắn/ }).focus();
+    expect((await last.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; })), `chữ xuống dòng ở ${width}`).toBeLessThan(25);
+    await nav.getByRole("link", { name: "Cộng đồng" }).focus();
     await page.keyboard.press("Tab");
-    await expect(lms).toBeFocused();
-    expect(await lms.evaluate((e) => { const c = getComputedStyle(e); return `${c.outlineStyle} ${c.outlineWidth}`; })).toBe("solid 2px");
+    await expect(last).toBeFocused();
+    expect(await last.evaluate((e) => { const c = getComputedStyle(e); return `${c.outlineStyle} ${c.outlineWidth}`; })).toBe("solid 2px");
   }
   // Cỡ chữ và hình ở máy tính.
   await page.goto("/");
   const font = (l: Locator) => l.evaluate((e) => { const c = getComputedStyle(e); return `${c.fontSize} ${c.lineHeight} ${c.fontWeight}`; });
   const top = page.locator("header.topbar");
   expect(await font(top.getByText("Learning Community", { exact: true }))).toBe("14px 20px 500");
-  const on = top.getByRole("link", { name: "Tổng quan" }).locator("span");
+  const on = top.getByRole("link", { name: "Cộng đồng", exact: true }).locator("span");
   expect(await font(on)).toBe("13px 19.5px 500");
   expect(await on.evaluate((e) => { const c = getComputedStyle(e, "::after"); return [Math.round(parseFloat(c.width) - e.getBoundingClientRect().width), c.height]; })).toEqual([0, "2px"]);
   const links = await top.getByRole("navigation").evaluate((n) => [...n.children].map((c) => c.getBoundingClientRect()).map((r) => [r.left, r.right]));
@@ -166,10 +164,8 @@ test("thanh trên: cùng kích thước với LMS, một dòng, không tràn ở
   expect(await top.getByRole("button", { name: /Tài khoản của/ }).locator("> :first-child").boundingBox()).toMatchObject({ width: 32, height: 32 });
 
   await page.setViewportSize({ width: 375, height: 700 });
-  await page.getByRole("button", { name: "Cộng đồng" }).click();
-  await expect(page.locator("#sidebar").getByRole("link", { name: "Learning Portal" })).toBeVisible();
-  const left = (name: string) => page.locator("#sidebar").getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3)!); return r.getBoundingClientRect().left; });
-  expect(Math.abs(await left("Learning Portal") - await left("Tìm kiếm")), "chữ thẳng hàng với mục có biểu tượng").toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Menu" }).click();
+  expect((await page.locator("#sidebar").getByRole("link").allTextContents()).slice(0, 5)).toEqual(["Trang chủ", "Về chúng tôi", "Khóa học", "Cộng đồng", "Thư viện"]);
 });
 
 test("thanh trên thu gọn khi cuộn quá 24px, kể cả khi chỉ một khung cuộn, và mở lại ở đầu trang", async ({ page }) => {
@@ -218,24 +214,22 @@ if (typeof saved.default === "number") scrollTo(0, saved.default);
 addEventListener("pagehide", () => sessionStorage.setItem(K, JSON.stringify({ default: scrollY })));
 </script>`;
 for (const [vp, size] of VIEWPORTS) {
-  test(`Learning Portal luôn mở đầu trang chủ LMS (${vp})`, async ({ page, context }) => {
+  test(`hình ngôi nhà luôn mở đầu trang chủ LMS (${vp})`, async ({ page, context }) => {
     await page.setViewportSize(size);
-    await context.route("https://lms.test/**", (r) => r.fulfill({ contentType: "text/html", body: LMS_HOME }));
-    // Playwright không chặn được trang đích của một 303 giả nên chuyển bằng script; 303 thật có test ở API (security_s9).
-    await context.route("**/auth/lms", (r) => r.fulfill({ contentType: "text/html", body: '<script>location.replace("https://lms.test/")</script>' }));
+    await context.route("https://lms.tuvnordvn.com/**", (r) => r.fulfill({ contentType: "text/html", body: LMS_HOME }));
     await mockAll(page);
     const y = () => page.evaluate(() => scrollY);
-    await page.goto("https://lms.test/");
+    await page.goto("https://lms.tuvnordvn.com/");
     await page.evaluate(() => scrollTo(0, 3000));
     // Đối chứng: quay lại LMS trong cùng thẻ thì đúng là bị cuộn về chỗ cũ.
     await page.goto("/");
-    await page.goto("https://lms.test/");
+    await page.goto("https://lms.tuvnordvn.com/");
     expect(await y()).toBe(3000);
 
     await page.goto("/");
-    if (vp === "mobile") await page.getByRole("button", { name: "Cộng đồng" }).click();
-    const [lms] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Learning Portal" }).click()]);
-    await lms.waitForURL("https://lms.test/");
+    if (vp === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+    const [lms] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Trang chủ" }).click()]);
+    await lms.waitForURL("https://lms.tuvnordvn.com/");
     expect(await lms.evaluate(() => scrollY)).toBe(0);
     await expect(page).toHaveURL(/127\.0\.0\.1:4173\/$/); // Community vẫn mở ở thẻ cũ
   });
@@ -250,7 +244,7 @@ test("thanh kính: chữ đạt tương phản AA dù phía sau là ảnh, mản
   // Trường hợp xấu nhất: sau thanh toàn màu đen.
   await page.evaluate(() => {
     const css = new CSSStyleSheet(); // CSP chặn thẻ <style>, nên gắn qua CSSOM
-    css.replaceSync("#main{background:#000!important} #main *{visibility:hidden!important} header *{color:transparent!important}");
+    css.replaceSync("#main{background:#000!important} #main *{visibility:hidden!important} header *{color:transparent!important} header nav *::after{display:none!important}");
     document.adoptedStyleSheets = [css];
   });
   const shot = (await page.screenshot({ clip: (await link.boundingBox())! })).toString("base64");
@@ -274,7 +268,7 @@ test("bàn phím (mobile): mở sidebar bằng nút, vào liên kết, Esc đón
   await mockAll(page);
   await page.goto("/c/c1");
   await expect(page.locator("#sidebar")).toBeHidden();
-  const toggle = page.getByRole("button", { name: "Cộng đồng" });
+  const toggle = page.getByRole("button", { name: "Menu" });
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#sidebar")).toBeVisible();
@@ -349,29 +343,32 @@ test("soạn câu hỏi: nháp sống sót sau khi tải lại trang", async ({ 
   await expect(page.getByLabel(/Nội dung/)).toHaveValue("Mô tả chi tiết");
 });
 
-test("hai khung: mở bài giữ nguyên danh sách, bộ lọc và vị trí cuộn; mobile chỉ hiện từng màn", async ({ page }) => {
+test("mở bài rồi quay lại: còn nguyên bộ lọc, danh sách và vị trí cuộn", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await mockAll(page);
   await page.route(/\/api\/communities\/c1\/questions(\?.*)?$/, (r) => r.fulfill(ok({ items: Array.from({ length: 12 }, (_, i) => Q(i + 1)), next_cursor: null })));
   const lists: string[] = [];
   page.on("request", (r) => { if (/communities\/c1\/questions/.test(r.url())) lists.push(new URL(r.url()).search); });
-  await page.goto("/c/c1?tag=rui-ro");
-  const list = page.getByRole("list", { name: "Danh sách câu hỏi" });
-  const pane = list.locator("xpath=ancestor::div[1]");
-  await expect(list).toBeVisible();
-  await pane.evaluate((e) => { e.scrollTop = 60; });
-  await list.getByRole("link", { name: /số 1\?/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /số 1/ })).toBeVisible();
-  await expect(list.getByRole("link", { name: /số 1\?/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByLabel("Lọc theo thẻ")).toHaveValue("rui-ro");
-  expect(await pane.evaluate((e) => e.scrollTop)).toBe(60);
-  expect(lists).toEqual(["?tag=rui-ro"]);
-  // Chỉ từng khung cuộn, cả trang thì không.
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
-  await page.setViewportSize({ width: 375, height: 700 });
-  await expect(list).toBeHidden();
-  await page.getByRole("link", { name: "← Danh sách câu hỏi" }).click();
-  await expect(list).toBeVisible();
+  for (const width of [1280, 375]) {
+    lists.length = 0;
+    await page.setViewportSize({ width, height: 560 });
+    await page.goto("/c/c1?tag=rui-ro");
+    const row = page.getByRole("list", { name: "Danh sách câu hỏi" }).getByRole("link", { name: /số 1\?/ });
+    await expect(row).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    const y = () => row.evaluate((e) => Math.round(e.getBoundingClientRect().y));
+    const at = await y();
+    await page.waitForTimeout(150);
+    await row.click();
+    await expect(page.getByRole("heading", { level: 1, name: /số 1/ })).toBeInViewport();
+    await expect(row).toBeHidden();
+    await page.goBack();
+    await expect(page.getByLabel("Lọc theo thẻ")).toHaveValue("rui-ro");
+    await expect.poll(async () => Math.abs((await y()) - at), { message: `vị trí cuộn ở ${width}` }).toBeLessThanOrEqual(2);
+    expect(lists).toEqual(["?tag=rui-ro"]);
+    if (width >= 1024) expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
+  }
 });
 
 test.describe("đo màu nền", () => {
@@ -381,7 +378,7 @@ test("hero: chữ trắng đạt tương phản AA ở mọi điểm phía sau c
     await page.setViewportSize(size);
     await mockAll(page);
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Khám phá cộng đồng" })).toBeVisible();
+    await expect(page.getByText("Trao đổi chuyên môn, giải quyết")).toBeVisible();
     // Vùng thật sự có chữ (Range), không phải khung của thẻ; rồi ẩn chữ và đo từng điểm ảnh.
     const clip = await page.evaluate(() => {
       const r = document.createRange();

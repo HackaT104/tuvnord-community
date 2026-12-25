@@ -7054,6 +7054,45 @@
         ]
       }
     },
+    "/api/unread": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Thông báo và tin nhắn chưa đọc của từng cộng đồng; cộng đồng không có gì mới thì không có trong danh sách.",
+        "operationId": "unread_by_community",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommunityUnread"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/watches/{kind}/{id}": {
       "get": {
         "tags": [
@@ -7778,6 +7817,29 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "CommunityUnread": {
+        "type": "object",
+        "required": [
+          "community_id",
+          "notifications",
+          "messages"
+        ],
+        "properties": {
+          "community_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tin nhắn trò chuyện, tối đa 100; bỏ kênh và chủ đề đã tắt tiếng."
+          },
+          "notifications": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

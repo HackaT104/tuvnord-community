@@ -12,6 +12,7 @@ function mock(comms: object[], feed: (u: string) => Response, extra: (u: string,
     const x = extra(u, i);
     if (x) return x;
     if (u === "/api/me") return json({ id: "u1", display_name: "Ánh", role: "learner" });
+    if (u === "/api/unread") return json([]);
     if (u === "/api/communities") return json(comms);
     if (u.startsWith("/api/feed/highlights")) return json({ hot: [], tags: [{ community_id: "c1", slug: "rui-ro", name: "Rủi ro", questions: 3 }], contributors: [{ user_id: "u9", display_name: "Lê Cúc", contributions: 7 }], stats: { questions: 2, topics: 1, replies: 3 } });
     if (u.startsWith("/api/feed")) return feed(u);

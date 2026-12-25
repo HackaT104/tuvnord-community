@@ -29,6 +29,6 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'community_avatar') THEN
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO community_avatar', current_database());
     GRANT USAGE ON SCHEMA public TO community_avatar;
-    GRANT EXECUTE ON FUNCTION lms_avatar_get(uuid), lms_avatar_set(uuid, smallint) TO community_avatar;
+    GRANT EXECUTE ON FUNCTION lms_avatar_get(uuid), lms_avatar_set(uuid, smallint), lms_unread(uuid) TO community_avatar;
   END IF;
 END $$;

@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)]
-//! Ảnh đại diện dùng chung: cầu ↔ LMS giả (HTTP thật) ↔ database Community thật với đúng role `community_avatar`.
+//! Ảnh đại diện dùng chung và số chưa đọc: cầu ↔ LMS giả (HTTP thật) ↔ database Community thật với đúng role `community_avatar`.
 use std::collections::HashSet;
 
 use axum::{
@@ -490,7 +490,7 @@ async fn all_24_images_have_the_same_numbers_as_in_community() {
 }
 
 #[tokio::test]
-async fn avatar_role_can_only_call_two_functions() {
+async fn avatar_role_can_only_call_its_three_functions() {
     let Some(t) = start().await else { return };
     let p = t.pool("community_avatar");
     for q in [
@@ -508,9 +508,103 @@ async fn avatar_role_can_only_call_two_functions() {
     for q in [
         "SELECT * FROM lms_avatar_get(gen_random_uuid())",
         "SELECT lms_avatar_set(gen_random_uuid(), 1::smallint)",
+        "SELECT lms_unread(gen_random_uuid())",
         "SELECT * FROM lms_avatars",
     ] {
         let e = t.pool("community_app").execute(q).await.unwrap_err();
         assert!(e.to_string().contains("permission denied"), "{q}: {e}");
     }
+}
+
+/// `/sso/unread`: luôn là JSON, không lưu đệm, không chuyển hướng.
+async fn unread(app: &Router, user: Option<Uuid>, headers: &[(&str, &str)]) -> (u16, Value) {
+    let (st, h, b) = send(app, "GET", "/sso/unread", user, headers, "").await;
+    assert_eq!(h[header::CACHE_CONTROL], "no-store");
+    assert_eq!(h[header::CONTENT_TYPE], "application/json");
+    assert!(!h.contains_key(header::LOCATION));
+    let v: Value = serde_json::from_slice(&b).unwrap();
+    if st.is_success() {
+        assert_eq!(v.as_object().unwrap().len(), 1, "chỉ một con số: {v}");
+        return (st.as_u16(), v["unread"].clone());
+    }
+    assert!(v["code"].is_string(), "{v}");
+    (st.as_u16(), Value::Null)
+}
+
+#[tokio::test]
+async fn unread_is_one_number_for_the_signed_in_person_and_writes_nothing() {
+    let Some(t) = start().await else { return };
+    let app = t.app(Mode::All);
+    let (a, b, stranger) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let (ua, ub) = (t.enters(a).await, t.enters(b).await);
+    // Cộng đồng chung có sẵn; a có 2 thông báo và 1 tin nhắn mới, b là người gửi tin.
+    let c: Uuid = sqlx::query_scalar("SELECT community_id FROM memberships WHERE user_id = $1")
+        .bind(ua)
+        .fetch_one(&t.admin)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO notifications(user_id, community_id, type, object_kind, object_id) SELECT $1, $2, 'moderated_hide', 'question', gen_random_uuid() FROM generate_series(1,2)")
+        .bind(ua).bind(c).execute(&t.admin).await.unwrap();
+    let db = t.community();
+    let ch = services::chat::list_channels(&db, ub, c).await.unwrap()[0].id;
+    services::chat::create_topic(&db, ub, ch, "Lịch học", "Chào cả lớp", None)
+        .await
+        .unwrap();
+    // Đếm mọi dòng của các bảng có thể bị ghi.
+    let rows = async || -> Vec<Option<String>> {
+        sqlx::query_scalar("SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (
+              SELECT 'u' AS k, to_jsonb(u)::text AS x FROM users u UNION ALL SELECT 's', to_jsonb(s)::text FROM sessions s
+              UNION ALL SELECT 'n', to_jsonb(n)::text FROM notifications n UNION ALL SELECT 'c', to_jsonb(r)::text FROM chat_read_cursors r) z GROUP BY k ORDER BY k")
+            .fetch_all(&t.admin).await.unwrap()
+    };
+    let before = rows().await;
+    assert_eq!(unread(&app, Some(a), &[SAME]).await, (200, json!(3)));
+    assert_eq!(unread(&app, Some(b), &[]).await, (200, json!(0)));
+    assert_eq!(unread(&app, Some(stranger), &[SAME]).await, (200, json!(0)));
+    assert_eq!(rows().await, before, "chỉ hỏi thì không ghi gì");
+    assert_eq!(unread(&app, None, &[SAME]).await.0, 401);
+    let cross = [("sec-fetch-site", "cross-site")];
+    assert_eq!(unread(&app, Some(a), &cross).await.0, 403);
+
+    // Chưa mở, ngoài nhóm thử, tài khoản Community bị khóa: 0.
+    let pilot = t.app(Mode::Pilot(HashSet::from([b])));
+    for app in [&pilot, &t.app(Mode::Off)] {
+        assert_eq!(unread(app, Some(a), &[SAME]).await, (200, json!(0)));
+    }
+    sqlx::query("UPDATE users SET status = 'lms_disabled'")
+        .execute(&t.admin)
+        .await
+        .unwrap();
+    assert_eq!(unread(&app, Some(a), &[SAME]).await, (200, json!(0)));
+}
+
+#[tokio::test]
+async fn unread_trouble_is_503_within_about_a_second() {
+    let Some(t) = start().await else { return };
+    let a = Uuid::now_v7();
+    let db = || Some(t.pool("community_avatar"));
+    let slow = serve(Router::new().route(
+        "/me",
+        get(async || tokio::time::sleep(std::time::Duration::from_secs(4)).await),
+    ))
+    .await;
+    let broken =
+        serve(Router::new().route("/me", get(async || StatusCode::INTERNAL_SERVER_ERROR))).await;
+    for app in [
+        t.app_with(Mode::All, &slow, db()),
+        t.app_with(Mode::All, &broken, db()),
+        t.app_with(Mode::All, "http://127.0.0.1:1/me", db()),
+        t.app_with(Mode::All, &t.me, None),
+    ] {
+        let at = std::time::Instant::now();
+        assert_eq!(unread(&app, Some(a), &[SAME]).await.0, 503);
+        assert!(at.elapsed().as_millis() < 1500, "{:?}", at.elapsed());
+    }
+    // Hỏi nhiều thì 429, nhưng không ăn vào lượt của ảnh đại diện.
+    let app = t.app(Mode::All);
+    for _ in 0..120 {
+        assert_eq!(unread(&app, Some(a), &[SAME]).await.0, 200);
+    }
+    assert_eq!(unread(&app, Some(a), &[SAME]).await.0, 429);
+    assert_eq!(read(&app, a).await, is(Value::Null));
 }

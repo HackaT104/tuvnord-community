@@ -144,3 +144,15 @@ Ba địa chỉ trên tên miền LMS, do `community-sso` trả lời. Nhận di
 Lỗi: JSON `{"code","message"}`, không chuyển hướng. `400` giá trị sai hoặc không phải JSON; `401` chưa đăng nhập LMS; `403` tài khoản bị khóa, ngoài `SSO_MODE`, hoặc gọi từ trang khác; `429` quá 120 lần xem hay 20 lần đổi mỗi phút (có `Retry-After`); `503` không hỏi được LMS hoặc database Community.
 
 Phía LMS: hỏi lại khi trang mở và khi thẻ hiện trở lại (`visibilitychange`, `focus`). Mọi câu trả lời khác 200, kể cả 404 và 502, đều hiện chữ cái đầu tên và ẩn mục "Đổi ảnh đại diện", không báo lỗi.
+
+## 9. Số chưa đọc cho LMS (ADR-031)
+`GET https://lms.tuvnordvn.com/sso/unread`, cookie `lms_session` như mục 8. `200 {"unread": 3}`, `Cache-Control: no-store`: thông báo cộng tin nhắn chưa đọc của chính người đó. Người chưa từng vào Community hoặc ngoài `SSO_MODE`: `0`.
+
+| Mã | Khi nào |
+|---|---|
+| `401` | chưa đăng nhập LMS, hoặc tài khoản LMS bị khóa |
+| `403` | gọi từ trang không cùng tên miền LMS |
+| `429` | quá 120 lần mỗi phút (có `Retry-After`) |
+| `503` | LMS hoặc database Community lỗi, hoặc quá 1 giây |
+
+Mọi lỗi là JSON `{"code","message"}`, không chuyển hướng. Phía LMS: hỏi khi mở trang và khi thẻ hiện trở lại, tối đa mỗi phút một lần; mọi câu trả lời khác 200 thì chỉ hiện liên kết, không hiện số.

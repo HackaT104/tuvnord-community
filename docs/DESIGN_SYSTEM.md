@@ -23,7 +23,7 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 
 **Thanh điều hướng:** thanh kính nổi bo tròn theo LMS (`.glass`, nền trắng 84%); trang chủ đặt đè lên ảnh, trang khác nằm trên nội dung. Độ mờ không hạ dưới 82%: chữ phụ phải ≥ 4.5:1 cả khi phía sau là màu đen.
 
-**Hero:** mảng `#001A80` cắt chéo, chữ trắng (14.39:1); có test Playwright đo từng điểm ảnh phía sau chữ ở bốn cỡ màn hình. `--border` chỉ để trang trí. Sáu tông `tone-0..5` cho chữ tắt tên: gán theo id, chữ trắng ≥ 5.34; tên luôn có bằng chữ.
+**Hero:** mảng `#001A80` (cắt chéo từ `lg`), chữ trắng (14.39:1); có test Playwright đo từng điểm ảnh phía sau chữ ở bốn cỡ màn hình. `--border` chỉ để trang trí. Sáu tông `tone-0..5` cho chữ tắt tên: gán theo id, chữ trắng ≥ 5.34; tên luôn có bằng chữ.
 
 ## 3. Chữ
 - **Inter** cho toàn bộ giao diện, tiêu đề dùng nét đậm (700). SIL OFL 1.1, đủ ký tự tiếng Việt, đóng gói cùng ứng dụng (không gọi CDN); giấy phép ở `web/public/licenses/`. Thay bằng font thương hiệu khi có tài liệu.
@@ -35,14 +35,17 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 - Thang spacing 4 px: `4 8 12 16 24 32 48 64`.
 - Bo góc: `8` (nút, ô nhập, mục menu), `12` (thẻ, khung), `14` (bong bóng chat), tròn (ảnh đại diện, số đếm). Thẻ dùng viền mảnh, không đổ bóng.
 - **Thanh trên trùng kích thước với LMS** (số đo do chủ dự án gửi 12/2026; `.topbar` trong `index.css`): rộng tối đa 1344, lề `clamp(12,3vw,32)`, cách mép trên `clamp(12,1.6vw,24)`, cao 64, bo 20; dưới 640 px cao 58, bo 16. Logo 150, chữ cạnh logo 14/20 nét 500, mục 13/19,5 nét 500 cách nhau 24, ô tìm 190×34 chữ 13, ảnh 32, tên 14, vai trò 11. Cuộn quá 24 px thì cách mép 8, cao 56, bo 16. Nội dung bên dưới đứng yên khi thanh thu lại. Đổi thì phải đổi cả hai bên; có test đo ở sáu cỡ màn hình. Màn hình cảm ứng: ô tìm cao 44.
-- Thanh trên: logo, Tổng quan / Cộng đồng / Tin nhắn, tìm kiếm, chuông, tài khoản. Trong một cộng đồng có thêm thanh phụ (Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt). Các mục trên thanh hiện từ `xl`, thanh phụ từ `lg`; dưới `xl` dùng menu trượt.
-- Hỏi & Đáp, Diễn đàn: hai cột, xem mục Chân trang. Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
+- Thanh trên, cùng mục và thứ tự với LMS (`lib/lms.ts`): hình ngôi nhà (Trang chủ), Về chúng tôi, Khóa học, Cộng đồng, Thư viện; rồi tìm kiếm, phong thư (Tin nhắn), chuông, tài khoản. "Cộng đồng" luôn là mục đang chọn. Các mục hiện từ `xl`; dưới đó nằm trong ngăn "Menu". Dưới 640 px "Learning Community" xuống dưới logo; dưới 360 px thì ẩn.
+- **Trang cộng đồng** (`/groups`, `/c/*`, `/q/*`, `/t/*`): thanh phụ có trái là "Cộng đồng của tôi" rộng đúng bằng cột trái (`columnCls`: 272 px, từ `xl` 320 px), phải là tên cộng đồng đang mở và Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt (theo quyền). Cột trái là danh sách cộng đồng; dưới `lg` nó thành ngăn trượt mở từ nút "Cộng đồng của tôi". Phòng trò chuyện giữ cột kênh của mình nên ở mọi cỡ màn hình đều dùng nút này.
+- **Tin mới của một cộng đồng:** tên in đậm, chuông (thông báo) hoặc phong thư (tin nhắn), kèm chữ cho trình đọc màn hình (`NewMark`). Không dùng màu làm dấu hiệu duy nhất.
+- **Tổng quan:** ảnh đầu trang cao `clamp(256, 17.5vw, 336)` từ `lg`; dưới đó ảnh hiện trọn người, không đè lên chữ. "Cộng đồng của tôi" là hàng thẻ 248 px trượt ngang (`CommunityRow`). Mục tiêu: 1440×900 thấy cả hàng này và phần đầu ô soạn bài, "Đang sôi nổi"; có test.
+- Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
 - Khối dùng chung ở `components/ui/kit.tsx`; thẻ cộng đồng `GroupCard`, ô soạn bài `Composer`, ô Markdown `Editor`, thanh thích/sao chép `PostActions`.
 
 ### Chân trang
 - Giống LMS: `components/footer.css` là CSS của LMS giữ nguyên, phần chỉnh riêng nằm ở cuối tệp. LMS đổi thì chép lại và chạy `e2e/footer.spec.ts`.
 - Là phần cuối của khung cuộn (cạnh `<main>`, không nằm trong `<main>` để vẫn là landmark `contentinfo`). Không có ở phòng trò chuyện và `/messages`.
-- Trang Hỏi & Đáp, Diễn đàn từ `lg`: danh sách bên trái đứng yên và cuộn riêng; nội dung bên phải cuộn theo trang.
+- Trang cộng đồng từ `lg`: cột trái đứng yên và cuộn riêng; nội dung bên phải cuộn theo trang. Mở một bài rồi quay lại thì danh sách, bộ lọc và vị trí cuộn còn nguyên.
 
 ### Tài sản hình ảnh (`web/src/assets/`)
 - Nguồn: UI kit của người dùng. Ảnh hero, ảnh bìa và 24 ảnh đại diện là hình tạo bằng AI theo ghi chú của kit; cần người phụ trách thương hiệu xem trước khi dùng công khai (nhất là logo trên áo trong ảnh hero).
@@ -59,7 +62,7 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 | Our experts | "Thành viên tích cực" (số liệu thật 30 ngày) | API danh sách người có vai trò chuyên gia |
 | Đổi tóc, mắt, trang phục | không làm | bộ ảnh tách lớp; ảnh của kit là hình phẳng |
 | Tin nhắn riêng, tab All/Direct/Groups | không hiện | chưa thuộc phạm vi đã duyệt |
-| Explore, My Learning, Events trên thanh trên | không hiện | địa chỉ các trang tương ứng trên LMS |
+| Explore, Events trên thanh trên | không hiện | thanh trên theo đúng menu của LMS |
 
 ## 5. Layout
 Khung: thanh trên + thanh phụ theo cộng đồng + `main` (xem `WIREFRAMES.md`). Breakpoint `sm 640 · md 768 · lg 1024 · xl 1280` (đề xuất; Zulip dùng biến breakpoint tương tự — Source-verified ở mức CSS).

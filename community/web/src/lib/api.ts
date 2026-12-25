@@ -83,6 +83,7 @@ export type SearchPageData = components["schemas"]["SearchPage"];
 export type SimilarQuestion = components["schemas"]["SimilarQuestion"];
 
 export type NotificationView = components["schemas"]["NotificationView"];
+export type CommunityUnread = components["schemas"]["CommunityUnread"];
 export type NotificationPageData = components["schemas"]["NotificationPage"];
 
 export type ReviewQueueData = components["schemas"]["ReviewQueue"];

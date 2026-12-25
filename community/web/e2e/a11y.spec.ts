@@ -27,6 +27,7 @@ for (const scheme of ["light", "dark"] as const) {
 test("bàn phím: Tab đầu tiên tới skip link, rồi tới nội dung chính", async ({ page }) => {
   await page.route("**/api/me", (r) => r.fulfill({ status: 401, body: "{}" }));
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); // giao diện đã dựng xong
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: /Bỏ qua đến nội dung chính/ })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -106,7 +107,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await page.route("**/api/me", (r) => r.fulfill(ok(ME)));
-    await page.route("**/api/notifications/unread-count", (r) => r.fulfill(ok({ unread_count: 2 })));
+    await page.route("**/api/unread", (r) => r.fulfill(ok([{ community_id: "c1", notifications: 2, messages: 0 }])));
     await page.route("**/api/notifications?*", (r) =>
       r.fulfill(ok({ unread_count: 2, next_before: null, items: [
         { id: 2, type: "answer", community_id: "c1", actor_name: "Trần Văn Bình", object_kind: "question", object_id: "q1", title: "Kiểm toán nội bộ", count: 3, read: false, created_at: "" },
@@ -136,7 +137,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const ok = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await page.route("**/api/me", (r) => r.fulfill(ok(ME)));
-    await page.route("**/api/notifications/unread-count", (r) => r.fulfill(ok({ unread_count: 0 })));
+    await page.route("**/api/unread", (r) => r.fulfill(ok([])));
     await page.route("**/api/communities/c1/review-queue*", (r) =>
       r.fulfill(ok({ next_before: null, items: [
         { id: 7, attachments: [], kind: "flag", target_kind: "question", target_id: "q1", object_kind: "question", object_id: "q1", status: "pending", flag_count: 3, reasons: ["Quảng cáo", "Spam"], snapshot: "Nội dung lúc báo cáo", current_excerpt: "Nội dung đã sửa", current_status: "hidden", author_name: "Nguyễn Văn An", created_at: "" },

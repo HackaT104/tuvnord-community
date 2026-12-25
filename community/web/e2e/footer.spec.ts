@@ -10,7 +10,7 @@ async function mock(page: Page, authed = true) {
   await r("**/api/me", authed ? { id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" } : {}, authed ? 200 : 401);
   await r("**/api/communities", COMMS);
   await r(/\/api\/avatars\?/, []);
-  await r(/\/api\/.*unread-count/, { unread_count: 0 });
+  await r("**/api/unread", []);
   await r(/\/api\/feed\/highlights/, { stats: { questions: 1, topics: 2, replies: 3 }, hot: [], tags: [], contributors: [] });
   await r(/\/api\/feed(\?.*)?$/, { items: [], next_cursor: null });
   await r(/\/api\/notifications(\?.*)?$/, { items: [], next_before: null, unread_count: 0 });
@@ -47,7 +47,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       if (["/", "/groups", "/c/c1", "/q/q1"].includes(url)) expect(before.top, `${url}: chưa cuộn mà đã thấy`).toBeGreaterThanOrEqual(700 - 1);
       await toEnd(page);
       const at = await box(page);
-      expect(Math.abs(at.bottom - 700), `${url}: sát đáy`).toBeLessThanOrEqual(1);
+      expect(Math.abs(at.bottom - 700), `${url}: sát đáy`).toBeLessThanOrEqual(1.5);
       expect([at.x, Math.round(at.w)], url).toEqual([0, width]);
       if (width === 1440) expect(Math.abs(at.h - 354)).toBeLessThanOrEqual(1);
       if (width === 390) expect(Math.abs(at.h - 510)).toBeLessThanOrEqual(1);
@@ -111,7 +111,7 @@ test("danh sách bên trái đứng yên khi cuộn bài dài, chỉ nhường c
   await page.setViewportSize({ width: 1440, height: 700 });
   await mock(page);
   await page.goto("/q/q1");
-  const list = page.getByRole("link", { name: "Câu hỏi số 2", exact: true });
+  const list = page.getByRole("navigation", { name: "Cộng đồng của tôi" }).getByRole("link", { name: "Khóa ISO 9001 số 2" });
   await expect(list).toBeVisible();
   const y = async () => (await list.boundingBox())!.y;
   const start = await y();

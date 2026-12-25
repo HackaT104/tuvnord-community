@@ -15,7 +15,7 @@ function mock(extra: (u: string, init?: RequestInit) => Response | undefined = (
     if (u === "/api/me") return json({ id: "u1", display_name: "Nguyễn Thị Ánh", role: "learner" });
     if (u === "/api/communities") return json(COMMS);
     if (u.startsWith("/api/avatars?")) return json([]);
-    if (u.startsWith("/api/notifications/unread-count")) return json({ unread_count: 0 });
+    if (u === "/api/unread") return json([]);
     if (u.includes("/moderation-settings")) return json({ message: "x" }, 403);
     if (u.startsWith("/api/feed/highlights")) return json({ hot: [], tags: [], contributors: [], stats: { questions: 0, topics: 0, replies: 0 } });
     if (u.endsWith("/tags")) return json([{ id: "t1", slug: "iso", name: "ISO 27001" }, { id: "t2", slug: "rui-ro", name: "Rủi ro" }]);
@@ -45,19 +45,57 @@ describe("khung ứng dụng", () => {
     await userEvent.keyboard("a/b");
     expect(screen.getByLabelText(/Tìm kiếm/)).toHaveValue("a/b");
   });
-  it("thanh phụ và menu mobile: khu vực của cộng đồng hiện tại, liên kết đang chọn có aria-current", async () => {
+  it("thanh phụ: khu vực của cộng đồng hiện tại; ngăn 'Cộng đồng của tôi' đổi cộng đồng rồi tự đóng", async () => {
     window.history.pushState({}, "", "/c/c1/forum");
     mock();
     render(<App />);
     const bar = await screen.findByRole("navigation", { name: "Khu vực cộng đồng" });
-    expect(within(bar).getByRole("link", { name: "Diễn đàn" })).toHaveAttribute("aria-current", "page");
-    expect(within(screen.getByRole("navigation", { name: "Chính" })).getByRole("link", { name: "Cộng đồng" })).toHaveAttribute("aria-current", "page");
-    await userEvent.click(screen.getByRole("button", { name: "Cộng đồng" }));
-    const nav = screen.getByRole("navigation", { name: "Cộng đồng" });
-    expect(within(nav).getAllByRole("link", { name: "Diễn đàn" })).toHaveLength(1); // chỉ cộng đồng đang mở mới xổ ra
-    await userEvent.click(within(nav).getByRole("link", { name: "Công ty ABC" }));
+    expect(await within(bar).findByRole("link", { name: "Diễn đàn" })).toHaveAttribute("aria-current", "page");
+    expect(within(bar).queryByRole("link", { name: "Kiểm duyệt" })).toBeNull(); // người thường
+    expect(within(screen.getByRole("navigation", { name: "Chính" })).getByRole("link", { name: "Cộng đồng" })).toHaveAttribute("aria-current", "true");
+    const opener = screen.getByRole("button", { name: "Cộng đồng của tôi" });
+    await userEvent.click(opener);
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+    await userEvent.click(opener);
+    const sheet = document.getElementById("my-sheet")!;
+    expect(within(sheet).getByRole("link", { name: "Khóa ISO 27001" })).toHaveAttribute("aria-current", "true");
+    await userEvent.click(within(sheet).getByRole("link", { name: "Công ty ABC" }));
     expect(window.location.pathname).toBe("/c/c2");
-    expect(screen.queryByRole("navigation", { name: "Cộng đồng" })).toBeNull();
+    expect(document.getElementById("my-sheet")).toBeNull();
+  });
+  it("tin mới: số trên chuông và phong thư là tổng, tên cộng đồng in đậm kèm chữ; đổi trang thì hỏi lại", async () => {
+    window.history.pushState({}, "", "/groups");
+    let rows = [{ community_id: "c1", notifications: 2, messages: 0 }, { community_id: "c2", notifications: 1, messages: 100 }];
+    mock((u) => (u === "/api/unread" ? json(rows) : undefined));
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Thông báo, 3 chưa đọc" })).toHaveAttribute("href", "/notifications");
+    expect(screen.getByRole("link", { name: "Tin nhắn, 100 chưa đọc" })).toHaveAttribute("href", "/messages");
+    const list = screen.getByRole("navigation", { name: "Cộng đồng của tôi" });
+    expect(within(list).getByRole("link", { name: /Công ty ABC.*có thông báo mới.*có tin nhắn mới/ })).toHaveClass("font-bold");
+    rows = [];
+    await userEvent.click(within(list).getByRole("link", { name: /Khóa ISO 27001.*có thông báo mới$/ }));
+    await screen.findByRole("link", { name: "Thông báo" });
+    expect(within(list).getByRole("link", { name: "Khóa ISO 27001" })).not.toHaveClass("font-bold");
+  });
+  it.each([["learner", false], ["super_admin", true], ["vai-tro-la", false]])("menu tài khoản của %s: mục của LMS, Quản trị chỉ khi có vai trò", async (role, admin) => {
+    mock((u) => (u === "/api/me" ? json({ id: "u1", display_name: "Ánh", role }) : undefined));
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tài khoản của/ }));
+    const L = "https://lms.tuvnordvn.com";
+    expect(within(document.getElementById("account-menu")!).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Hồ sơ", `${L}/account`], ...(admin ? [["Quản trị", `${L}/dashboard`]] : []), ["Học tập của tôi", `${L}/my-learning`], ["Chứng nhận", `${L}/certificates`], ["Đổi ảnh đại diện", "/me/avatar"]]);
+  });
+  it("mở một bài rồi quay lại: danh sách còn nguyên, không tải lại", async () => {
+    window.history.pushState({}, "", "/c/c1");
+    const q = { id: "q1", author_id: "u2", author_name: "Bình", title: "Phạm vi ISMS", status: "open", answer_count: 0, has_accepted_answer: false, created_at: "", tags: [] };
+    const f = mock((u) => (u.startsWith("/api/communities/c1/questions") ? json({ items: [q], next_cursor: null }) : u === "/api/questions/q1" ? json({ ...q, community_id: "c1", body_html: "<p>x</p>" }) : /\/(answers|comments)$/.test(u) ? json([]) : undefined));
+    render(<App />);
+    await userEvent.click(await screen.findByRole("link", { name: "Phạm vi ISMS" }));
+    await userEvent.click(await screen.findByRole("link", { name: "← Danh sách câu hỏi" }));
+    expect(await screen.findByRole("heading", { level: 1, name: /Hỏi/ })).toBeInTheDocument();
+    expect(f.mock.calls.filter((c) => String(c[0]).startsWith("/api/communities/c1/questions"))).toHaveLength(1);
   });
   it("Tin nhắn mở phòng của cộng đồng dùng gần nhất; không còn trong đó thì về cộng đồng đầu", async () => {
     for (const [last, want] of [["c2", "/c/c2/chat"], ["đã-rời", "/c/c1/chat"]]) {

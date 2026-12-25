@@ -37,18 +37,18 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage me={me} />} />
           <Route element={<Split />}>
+            <Route path="/groups" element={<GroupsPage />} />
             <Route path="/c/:id" element={null} />
             <Route path="/c/:id/forum" element={null} />
             <Route path="/c/:id/ask" element={<AskPage />} />
             <Route path="/c/:id/forum/new" element={<NewTopicPage />} />
+            <Route path="/c/:id/moderation" element={<ModerationPage />} />
             <Route path="/q/:id" element={<QuestionPage />} />
             <Route path="/t/:id" element={<TopicPage />} />
           </Route>
           <Route path="/c/:id/chat/:channelId?/:topicId?" element={<ChatPage />} />
           <Route path="/chat-topics/:id" element={<ChatTopicRedirect />} />
-          <Route path="/c/:id/moderation" element={<ModerationPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/groups" element={<GroupsPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/me/avatar" element={<AvatarPage />} />

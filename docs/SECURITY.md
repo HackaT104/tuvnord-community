@@ -76,5 +76,6 @@ Phạm vi và giới hạn như §5: tự rà mã và test trên dữ liệu gi�
 | Trang khác đổi ảnh hộ | `PUT` bắt buộc `Sec-Fetch-Site: same-origin` và `application/json`; không bật CORS |
 | Đổi ảnh của người khác | chỉ lấy người dùng từ `/api/v1/me`; thân có trường lạ (như `user_id`) thì 400 |
 | Lộ cookie LMS | chỉ gửi tới 127.0.0.1; không ghi log ở cầu; Caddy `log_skip` |
-| Cầu bị chiếm | role `community_avatar` chỉ gọi được hai hàm, không đọc được bảng nào |
+| Cầu bị chiếm | role `community_avatar` chỉ gọi được ba hàm (đọc ảnh, đổi ảnh, đếm chưa đọc), không đọc được bảng nào |
+| Dò hoạt động của người khác qua `/sso/unread` | chỉ đếm cho người của cookie; chỉ trả một con số; trang khác tên miền gọi thì 403 |
 | Gọi dồn dập | 120 lần xem, 20 lần đổi mỗi người mỗi phút; tối đa 32 câu hỏi LMS cùng lúc |

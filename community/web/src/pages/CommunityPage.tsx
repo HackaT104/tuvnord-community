@@ -8,7 +8,7 @@ import { cardCls, fieldCls, h1Cls, Row } from "@/components/ui/kit";
 import { call, type ApiResult, type TagItem, type QuestionPage, type QuestionSummary } from "@/lib/api";
 import { relativeTime } from "@/lib/time";
 
-/** Khung danh sách bên trái của Hỏi & Đáp. `index` ⇒ đây là trang chính nên tiêu đề là h1. */
+/** Danh sách của Hỏi & Đáp. `index` ⇒ đây là trang chính nên tiêu đề là h1. */
 export function QuestionList({ id, tag, index }: { id: string; tag: string; index: boolean }) {
   const nav = useNavigate();
   const { pathname } = useLocation();

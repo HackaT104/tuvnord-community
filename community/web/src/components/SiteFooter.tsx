@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
+import { lms } from "@/lib/lms";
 
-const LMS = "https://lms.tuvnordvn.com";
 const EMAIL = ["supportelearning", "@tuvnord.vn"] as const;
-const LINKS = [["Khóa học", `${LMS}/courses`], ["Thư viện", `${LMS}/library`], ["Về chúng tôi", `${LMS}/about`]] as const;
+const LINKS = [["Khóa học", lms.courses], ["Thư viện", lms.library], ["Về chúng tôi", lms.about]] as const;
 const DELAYS = [90, 160, 230, 300];
 
 const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as React.CSSProperties;
@@ -24,7 +24,7 @@ export function SiteFooter({ authed }: { authed: boolean }) {
     if (last) end.observe(last);
     return () => { each.disconnect(); end.disconnect(); };
   }, []);
-  const links = [...LINKS, authed ? (["Học tập của tôi", `${LMS}/my-learning`] as const) : (["Đăng nhập", "/auth/login"] as const)];
+  const links = [...LINKS, authed ? (["Học tập của tôi", lms.learning] as const) : (["Đăng nhập", "/auth/login"] as const)];
   return (
     <footer ref={root} className="site-footer shrink-0" aria-labelledby="footer-support">
       <span className="site-footer__word" aria-hidden="true">Learning Community</span>

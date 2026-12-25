@@ -124,3 +124,10 @@
 **An toàn:** chỉ gọi `http://127.0.0.1:<cổng>` (`LMS_HTTP_URL`), không theo chuyển hướng, không gửi header nào ngoài `Host`; đường dẫn ảnh đúng dạng `<uuid>/<uuid>.(webp|jpg|jpeg|png)`; tối đa 4 MB; xác định loại bằng nội dung và giải mã thử trước khi lưu.
 **Đã cân nhắc:** lưu tệp trên đĩa ⇒ thêm một nơi phải sao lưu và dọn; trong database thì sao lưu, khôi phục có sẵn. So `thumbnail_path` để khỏi tải lại ⇒ bỏ sót ảnh bị thay tại chỗ; tải lại trong cùng máy rất rẻ.
 **Đánh đổi:** đổi ảnh ở LMS thì Community trễ tối đa 5 phút, và trang đang mở phải tải lại. Bản sao lưu lớn thêm vài trăm KB mỗi khóa.
+
+## ADR-031 — Số chưa đọc của Community hiện trên LMS
+**Bối cảnh:** LMS muốn hiện số thông báo và tin nhắn chưa đọc cạnh mục "Cộng đồng", cho cả người chưa mở Community trong trình duyệt đó.
+**Quyết định:** thêm `GET /sso/unread` vào `community-sso`, theo cách của `/sso/avatar` (ADR-028): nhận diện bằng cookie `lms_session` qua `/api/v1/me`, không nhận id người dùng, chỉ trả `{"unread": n}`. Database chỉ cho role `community_avatar` gọi thêm một hàm `lms_unread` (migration 0020). Không tạo phiên Community, không ghi gì.
+**Một nguồn số liệu:** `lms_unread` và `GET /api/unread` (chuông, phong thư và dấu "tin mới" của từng cộng đồng) cùng dùng hàm `unread_by_community`; test so với hai số đếm cũ (`/api/notifications/unread-count`, `/api/chat/unread-count`), hai địa chỉ này giữ lại cho trang đang mở từ bản trước.
+**Lỗi:** luôn JSON, không chuyển hướng; toàn bộ yêu cầu quá 1 giây thì `503`, để trang LMS không phải chờ.
+**Đánh đổi:** một tin nhắc tên trong phòng trò chuyện được tính hai lần (một thông báo, một tin nhắn), đúng như hai nút trên thanh của Community. Tin nhắn đếm tối đa 100 mỗi cộng đồng.

@@ -171,3 +171,6 @@ Mỗi cộng đồng có sẵn chuyên mục "Thảo luận chung" (`thao-luan-c
 
 ## Bổ sung migration 0019
 `course_covers(lms_ref, hash, mime, bytes, updated_at)`: ảnh bìa khóa học chép từ LMS (ADR-030), mỗi khóa một ảnh, tối đa 4 MB. Không có khóa ngoại tới `communities` vì ảnh có thể tới trước cộng đồng. Không chứa dữ liệu cá nhân nên không có RLS; ảnh vốn công khai ở LMS.
+
+## Bổ sung migration 0020
+Chỉ thêm hai hàm. `unread_by_community()` chạy với quyền người gọi (RLS vẫn áp dụng), đếm thông báo và tin nhắn chưa đọc theo cộng đồng của `app.user_id`. `lms_unread(lms_user_id)` (`SECURITY DEFINER`, chỉ `community_avatar` gọi được) trả tổng cho LMS; người chưa có tài khoản hoặc bị khóa thì `0` (ADR-031). Điều kiện đếm phải giống `services::notify` và `services::chat`.

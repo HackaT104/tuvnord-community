@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Khóa A có ảnh bìa 1600×900 ở LMS giả, có chữ ở bốn góc; khóa B không có (stack.sh). API chép ảnh lúc khởi động.
 const A = "00000000-0000-7000-8000-00000000ca01";
+/** Lưới thẻ ở /groups (cột trái cũng có ảnh nhỏ của cùng các cộng đồng). */
+const GRID = "main section li img";
 const real = /^\/api\/covers\/[0-9a-f]{64}$/;
 
 /** Mọi ảnh bìa đang hiện trong `sel`: đã tải, đúng 16:9, không cắt, không méo. */
@@ -19,7 +21,7 @@ for (const width of [1440, 390]) {
     await ctx.exposeBinding("report", (_, v: string) => { bad.push(v); });
     await ctx.addInitScript(() => document.addEventListener("securitypolicyviolation", (e) => (window as unknown as { report(v: string): void }).report(`${e.violatedDirective} ${e.blockedURI}`)));
     const page = await ctx.newPage();
-    for (const [url, sel] of [["/groups", "main li img"], [`/c/${A}`, "main section img[src^='/api/covers/']"]] as const) {
+    for (const [url, sel] of [["/groups", GRID], [`/c/${A}`, "main section img[src^='/api/covers/']"]] as const) {
       await page.goto(url);
       await expect(page.locator(sel).first()).toBeVisible();
       await expect.poll(async () => (await covers(page, sel)).every((c) => c.w > 0)).toBe(true);
@@ -41,7 +43,7 @@ test("ảnh không tải được thì hiện ảnh minh họa, không để ô 
   const page = await ctx.newPage();
   await page.route("**/api/covers/*", (r) => r.fulfill({ status: 503, body: "" }));
   await page.goto("/groups");
-  await expect(page.locator("main li img").first()).toBeVisible();
-  await expect.poll(async () => (await covers(page, "main li img")).every((c) => c.w > 0 && !real.test(c.src))).toBe(true);
+  await expect(page.locator(GRID).first()).toBeVisible();
+  await expect.poll(async () => (await covers(page, GRID)).every((c) => c.w > 0 && !real.test(c.src))).toBe(true);
   await ctx.close();
 });

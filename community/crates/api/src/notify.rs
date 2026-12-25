@@ -4,7 +4,10 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use serde::{Deserialize, Serialize};
-use services::notify::{MemberHit, NotificationPage, WatchKind};
+use services::{
+    notify::{MemberHit, NotificationPage, WatchKind},
+    unread::CommunityUnread,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -80,6 +83,19 @@ pub async fn unread_count(
     Ok(Json(UnreadCount {
         unread_count: services::notify::unread_count(&s.db, p.user_id).await?,
     }))
+}
+
+/// Thông báo và tin nhắn chưa đọc của từng cộng đồng; cộng đồng không có gì mới thì không có trong danh sách.
+#[utoipa::path(get, path = "/api/unread", operation_id = "unread_by_community", tag = "notifications",
+    responses((status = 200, body = Vec<CommunityUnread>), (status = 401, body = ApiError)), security(("sessionCookie" = [])))]
+pub async fn unread_by_community(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<CommunityUnread>>, AppError> {
+    let p = session::authenticate(&s, &headers).await?;
+    Ok(Json(
+        services::unread::by_community(&s.db, p.user_id).await?,
+    ))
 }
 
 #[utoipa::path(post, path = "/api/notifications/{id}/read", operation_id = "mark_notification_read", tag = "notifications",

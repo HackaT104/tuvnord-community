@@ -21,9 +21,9 @@ export function Initials({ id, name, square = false, person = !square, className
   return <span aria-hidden="true" className={`flex items-center justify-center text-sm font-semibold tone-solid ${tone(id)} ${box}`}>{initials(name, person)}</span>;
 }
 /** Ảnh bìa khóa học từ LMS, luôn hiện trọn ảnh (chữ và logo nằm trong ảnh). Chưa có hoặc không tải được thì dùng ảnh minh họa. */
-export function Cover({ community, className = "" }: { community: { id: string; name: string; cover_url?: string | null }; className?: string }) {
+export function Cover({ community, lazy = false, className = "" }: { community: { id: string; name: string; cover_url?: string | null }; lazy?: boolean; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const url = community.cover_url;
   const real = !!url && url !== failed;
-  return <img src={real ? url : coverOf(community)} onError={real ? () => setFailed(url) : undefined} alt="" className={`aspect-video ${real ? "bg-soft object-contain" : "object-cover"} ${className}`} />;
+  return <img src={real ? url : coverOf(community)} onError={real ? () => setFailed(url) : undefined} alt="" loading={lazy ? "lazy" : undefined} className={`aspect-video ${real ? "bg-soft object-contain" : "object-cover"} ${className}`} />;
 }

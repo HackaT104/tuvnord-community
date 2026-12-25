@@ -17,4 +17,5 @@ pub mod moderation;
 pub mod notify;
 pub mod qa;
 pub mod search;
+pub mod unread;
 pub mod votes;

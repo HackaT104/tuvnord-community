@@ -18,8 +18,8 @@ import { WatchControl } from "./WatchControl";
 import { ReportButton } from "./ReportButton";
 import { Html } from "@/components/Html";
 
-/** Khung danh sách bên trái của Diễn đàn. `index` ⇒ đây là trang chính nên tiêu đề là h1. */
-export function TopicList({ id, index }: { id: string; index: boolean }) {
+/** Danh sách của Diễn đàn (`tag` chỉ dùng ở Hỏi & Đáp). `index` ⇒ đây là trang chính nên tiêu đề là h1. */
+export function TopicList({ id, index }: { id: string; tag: string; index: boolean }) {
   const { pathname } = useLocation();
   const [cats, setCats] = useState<CategoryView[]>([]);
   const [cat, setCat] = useState("");
@@ -146,7 +146,7 @@ function Topic({ id }: { id: string }) {
   const closed = topic.status !== "open";
   return (
     <article>
-      <p className="mb-4 lg:hidden"><Link className="text-primary underline" to={`/c/${topic.community_id}/forum`}>← Diễn đàn</Link></p>
+      <p className="mb-4"><Link className="text-primary underline" to={`/c/${topic.community_id}/forum`}>← Diễn đàn</Link></p>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1"><h1 className={h1Cls}>{topic.title}</h1><p className="mt-1 text-sm text-muted">{topic.author_name}{closed ? " · Chủ đề đã đóng" : ""}</p></div>
         <Button type="button" variant="secondary" className="shrink-0 px-3" aria-pressed={st?.bookmarked ?? false} onClick={() => void bookmark()}>

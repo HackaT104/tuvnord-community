@@ -214,6 +214,7 @@ pub fn router(state: AppState) -> Router {
             "/api/communities/{id}/moderation-settings",
             get(moderation::get_settings).put(moderation::update_settings),
         )
+        .route("/api/unread", get(notify::unread_by_community))
         .route("/api/notifications", get(notify::list))
         .route("/api/notifications/unread-count", get(notify::unread_count))
         .route("/api/notifications/read-all", post(notify::read_all))

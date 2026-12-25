@@ -75,10 +75,21 @@
 /* Chiều cao khung cuộn thành đơn vị cqh (Split.tsx). Chỉ khi khung có chiều cao cố định. */
 @media (min-width: 64rem) { .scroller { container-type: size; } }
 
-/* Hero: mảng xanh đậm cắt chéo đè lên ảnh (chỉ từ lg; mobile thì ảnh nằm trên, chữ nằm dưới). */
-.hero-panel { background: #001a80; color: #fff; }
+/* Hero: mảng xanh đậm cắt chéo đè lên ảnh (chỉ từ lg). --photo: bề rộng ảnh; mép dưới của mảng xanh (86%) chạm đúng mép trái ảnh. */
+.hero { background: #001a80; --photo: 60%; }
+.hero-panel { color: #fff; }
 .hero-panel :focus-visible { outline-color: #fff; }
-@media (min-width: 64rem) { .hero-panel { clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%); } }
+.hero-photo { aspect-ratio: 2.1; object-position: 50% 25%; }
+@media (min-width: 40rem) { .hero-photo { aspect-ratio: 1671 / 941; } }
+@media (min-width: 64rem) {
+  .hero-photo { position: absolute; inset: 0 0 auto auto; width: var(--photo); height: 100%; aspect-ratio: auto; object-position: 50% 0; }
+  .hero-panel { background: #001a80; width: calc((100% - var(--photo)) / 0.86); padding-right: 7%; clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%); }
+}
+@media (min-width: 80rem) { .hero { --photo: 48%; } }
+@media (min-width: 96rem) { .hero { --photo: 47%; } }
+
+/* Hàng thẻ trượt ngang: đã có nút trước/sau nên không cần thanh cuộn. */
+.row-scroll { scrollbar-width: none; }
 
 html { color-scheme: light; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }

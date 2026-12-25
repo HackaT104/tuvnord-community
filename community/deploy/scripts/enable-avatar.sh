@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Chạy MỘT LẦN trên máy cài từ trước bản có ảnh đại diện dùng chung, sau deploy.sh. Chạy lại vô hại.
-# Tạo role community_avatar (chỉ gọi được hai hàm), ghi /etc/community/avatar.env, khởi động lại community-sso.
+# Tạo role community_avatar (chỉ gọi được ba hàm của LMS), ghi /etc/community/avatar.env, khởi động lại community-sso.
 # Không đụng sso.env, api.env, database LMS hay Caddy.
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 need_root

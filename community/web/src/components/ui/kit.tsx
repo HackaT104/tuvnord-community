@@ -8,6 +8,8 @@ export const h1Cls = "text-2xl font-bold leading-snug tracking-tight break-words
 export const h2Cls = "text-lg font-bold tracking-tight";
 /** Liên kết "xem tất cả" ở góc phải tiêu đề khối. */
 export const moreCls = "inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline pointer-coarse:min-h-11";
+/** Bề rộng cột trái "Cộng đồng của tôi", dùng chung cho cột và nhãn ở thanh phía trên nó. */
+export const columnCls = "lg:w-[17rem] lg:shrink-0 xl:w-[20rem]";
 export const fieldCls = "rounded-xl border border-border-strong bg-surface";
 
 /** Trang thường (không chia khung). */
@@ -52,7 +54,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 }
 
 export interface RowData { to: string; title: string; author_id: string; author_name: string; meta: string[]; accepted?: boolean; pinned?: boolean }
-/** Một dòng trong danh sách bên trái; cả dòng bấm được. Mọi chuỗi là văn bản thuần (React escape). */
+/** Một dòng trong danh sách câu hỏi, chủ đề; cả dòng bấm được. Mọi chuỗi là văn bản thuần (React escape). */
 export function Row({ r, active }: { r: RowData; active: boolean }) {
   return (
     <li className={`relative flex gap-3 px-3.5 py-3 ${active ? "bg-tint" : "hover:bg-soft"}`}>

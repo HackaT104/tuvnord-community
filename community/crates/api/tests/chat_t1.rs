@@ -138,9 +138,20 @@ impl W {
         call(&self.e, "GET", uri, p, None, None).await
     }
     async fn total(&self, p: &Person) -> i64 {
-        self.get(p, "/api/chat/unread-count").await.1["unread_count"]
+        let n = self.get(p, "/api/chat/unread-count").await.1["unread_count"]
             .as_i64()
+            .unwrap();
+        assert_eq!(self.by_community(p, "messages").await.min(100), n);
+        n
+    }
+    /// Tổng của `/api/unread`: hai cách đếm viết riêng nên mọi test ở đây đều so chúng với nhau.
+    async fn by_community(&self, p: &Person, what: &str) -> i64 {
+        let v = self.get(p, "/api/unread").await.1;
+        v.as_array()
             .unwrap()
+            .iter()
+            .map(|c| c[what].as_i64().unwrap())
+            .sum()
     }
 }
 
@@ -1193,9 +1204,11 @@ impl W {
             .collect()
     }
     async fn bell(&self, p: &Person) -> i64 {
-        self.get(p, "/api/notifications/unread-count").await.1["unread_count"]
+        let n = self.get(p, "/api/notifications/unread-count").await.1["unread_count"]
             .as_i64()
-            .unwrap()
+            .unwrap();
+        assert_eq!(self.by_community(p, "notifications").await, n);
+        n
     }
 }
 fn at(p: &Person) -> String {

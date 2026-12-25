@@ -118,7 +118,7 @@ function QuestionInner({ id }: { id: string }) {
   if (state === "error" || !q) return <ErrorRetry message="Không thể tải câu hỏi." onRetry={() => { setState("loading"); setVersion((v) => v + 1); }} />;
   return (
     <article>
-      <p className="mb-4 lg:hidden"><Link className="text-primary underline" to={`/c/${q.community_id}`}>← Danh sách câu hỏi</Link></p>
+      <p className="mb-4"><Link className="text-primary underline" to={`/c/${q.community_id}`}>← Danh sách câu hỏi</Link></p>
       <div className={`${cardCls} px-5 pt-5`}>
         <Byline id={q.author_id} name={q.author_name}>{relativeTime(q.created_at)}{q.status === "closed" ? " · Đã đóng" : ""}{q.status === "pending" ? " · Đang chờ duyệt (chỉ bạn và điều hành viên thấy)" : ""}{q.status === "hidden" ? " · Đã bị ẩn" : ""}</Byline>
         <h1 className={`${h1Cls} mt-4`}>{q.title}</h1>

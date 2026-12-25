@@ -1044,6 +1044,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thông báo và tin nhắn chưa đọc của từng cộng đồng; cộng đồng không có gì mới thì không có trong danh sách. */
+        get: operations["unread_by_community"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/watches/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -1278,6 +1295,17 @@ export interface components {
             /** Format: uuid */
             id: string;
             status: string;
+        };
+        CommunityUnread: {
+            /** Format: uuid */
+            community_id: string;
+            /**
+             * Format: int64
+             * @description Tin nhắn trò chuyện, tối đa 100; bỏ kênh và chủ đề đã tắt tiếng.
+             */
+            messages: number;
+            /** Format: int64 */
+            notifications: number;
         };
         Contributor: {
             /**
@@ -6555,6 +6583,33 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    unread_by_community: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityUnread"][];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
