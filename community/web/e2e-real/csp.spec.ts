@@ -13,6 +13,7 @@ test("không có vi phạm CSP trên các trang chính", async ({ browser }) => 
   for (const u of [`/c/${A}`, `/c/${A}/ask`, `/c/${A}/forum`, `/c/${A}/moderation`, "/notifications", "/search?q=iso", `/c/${A}/chat/00000000-0000-7000-8000-00000000cc02/00000000-0000-7000-8000-00000000dd01`]) {
     await page.goto(u);
     await expect(page.getByRole("heading").first()).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toHaveCount(u.includes("/chat/") ? 0 : 1);
   }
   await expect(page.getByLabel("Soạn tin nhắn")).toBeEnabled(); // WebSocket cùng origin
   await page.getByLabel("Soạn tin nhắn").fill("thử");

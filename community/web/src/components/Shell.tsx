@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-
 import logoBlue from "@/assets/brand/tuv-nord-electric-blue.webp";
 import { Icon } from "@/components/Icon";
 import { Cover, Initials } from "@/components/Initials";
+import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { call, fetchCommunities, type CommunitiesResult, type MeResult } from "@/lib/api";
 import { useManages } from "@/pages/CategoriesPage";
@@ -209,7 +210,7 @@ function Drawer({ communities, unread, onNavigate }: { communities: CommunitiesR
  * Thu gọn thanh trên khi đã cuộn quá 24px, dù cuộn cả trang hay một khung trong nội dung (khung cuộn sau cùng quyết định). Đổi trang thì về như đầu.
  * Chỉ tính sau khi người dùng chạm vào trang: khung chat tự cuộn xuống cuối lúc mở.
  */
-function useCompact(main: React.RefObject<HTMLElement | null>, path: string): boolean {
+function useCompact(scroller: React.RefObject<HTMLElement | null>, path: string): boolean {
   const [at, setAt] = useState<string | null>(null);
   useEffect(() => {
     let used = false;
@@ -217,7 +218,7 @@ function useCompact(main: React.RefObject<HTMLElement | null>, path: string): bo
     const use = () => { used = true; };
     const scroll = (e: Event) => {
       const el = e.target instanceof Element ? e.target : document.documentElement;
-      if (!used || (el !== document.documentElement && (!main.current?.contains(el) || el.matches("textarea, [role=listbox]")))) return;
+      if (!used || (el !== document.documentElement && (!scroller.current?.contains(el) || el.matches("textarea, [role=listbox]")))) return;
       if (el !== last && el.scrollHeight <= el.clientHeight) return; // khối mã cuộn ngang
       last = el;
       setAt(el.scrollTop > 24 ? path : null);
@@ -226,7 +227,7 @@ function useCompact(main: React.RefObject<HTMLElement | null>, path: string): bo
     inputs.forEach((t) => document.addEventListener(t, use, { passive: true, capture: true }));
     document.addEventListener("scroll", scroll, { passive: true, capture: true });
     return () => { inputs.forEach((t) => document.removeEventListener(t, use, { capture: true })); document.removeEventListener("scroll", scroll, { capture: true }); };
-  }, [main, path]);
+  }, [scroller, path]);
   return at === path;
 }
 
@@ -253,6 +254,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const openedCtx = useMemo(() => ({ opened, report: setOpened }), [opened]);
   const searchRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const loc = useLocation();
   const first = useRef(true);
@@ -260,10 +262,12 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const unread = useUnread("/api/chat/unread-count", authed);
   // Trang chat chiếm trọn chiều cao màn hình, tự cuộn bên trong và tự quản lý focus (3 màn trên mobile).
   const chat = useMatch("/c/:id/chat/*") !== null;
+  // Các đường dẫn chỉ để chuyển tới phòng chat cũng không có chân trang, để nó không nháy lên rồi mất.
+  const footer = me !== null && !chat && !/^\/(messages\/?$|chat-topics\/)/.test(loc.pathname);
   // Trang chủ: thanh kính nổi đè lên ảnh đầu trang, nội dung cuộn bên dưới nó.
   const home = loc.pathname === "/";
   const bar = useRef<HTMLElement>(null);
-  const compact = useCompact(mainRef, loc.pathname);
+  const compact = useCompact(scrollRef, loc.pathname);
   useScrollbarWidth(bar);
 
   useEffect(() => {
@@ -277,7 +281,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     if (chat || !mainRef.current) return;
-    mainRef.current.scrollTop = 0; // desktop: cuộn nằm trong tấm nội dung, không phải ở document
+    if (scrollRef.current) scrollRef.current.scrollTop = 0; // desktop: cuộn nằm trong khung nội dung, không phải ở document
     mainRef.current.focus({ preventScroll: false });
   }, [loc.pathname, chat]);
 
@@ -329,8 +333,11 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
           </>
         )}
         {authed && <CommunityBar communities={communities} />}
-        <main id="main" ref={mainRef} tabIndex={-1} className={`relative min-h-0 flex-1 outline-none lg:overflow-y-auto ${home ? "lg:scroll-pt-24" : ""}`}>{children}</main>
-        <footer className={authed ? "sr-only" : "border-t border-border px-4 py-5 text-sm text-muted lg:px-8"}>TUV NORD Learning Community · Cộng đồng học tập dành cho học viên LMS</footer>
+        {/* Khung cuộn (từ lg, khi đã đăng nhập) chứa cả nội dung và chân trang. `scroller` để cột bên trái của Split biết chiều cao khung. */}
+        <div ref={scrollRef} className={`relative flex min-h-0 flex-1 flex-col ${authed ? "scroller lg:overflow-y-auto" : ""} ${home ? "lg:scroll-pt-24" : ""}`}>
+          <main id="main" ref={mainRef} tabIndex={-1} className={`relative outline-none ${footer ? "shrink-0 pb-8" : "min-h-0 flex-1"}`}>{children}</main>
+          {footer && <SiteFooter authed={authed} />}
+        </div>
       </div>
     </OpenedCtx.Provider></CommunitiesCtx.Provider></MeCtx.Provider>
   );

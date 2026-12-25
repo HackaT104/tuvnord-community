@@ -181,7 +181,7 @@ test("thanh trên thu gọn khi cuộn quá 24px, kể cả khi chỉ một khun
     await expect(page.getByLabel("Tài khoản").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     const full = await bar(page);
-    const main = () => page.locator("#main").evaluate((e) => e.getBoundingClientRect().y + scrollY);
+    const main = () => page.locator("#main").evaluate((e) => e.getBoundingClientRect().y + scrollY + e.parentElement!.scrollTop);
     const at = await main();
     await page.mouse.move(x, 450);
     await page.mouse.wheel(0, 20);

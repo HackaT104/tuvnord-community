@@ -15,6 +15,7 @@ interface Source { kind: "q" | "t"; id: string; tag: string }
 
 /**
  * Hỏi & Đáp và Diễn đàn: danh sách bên trái, nội dung bên phải (mobile: từng màn một).
+ * Từ lg: danh sách đứng yên và cuộn riêng, nội dung cuộn theo trang cùng chân trang.
  * Danh sách giữ nguyên vị trí cuộn và bộ lọc khi mở lần lượt nhiều bài. Vào thẳng /q/:id hay /t/:id thì cộng đồng chỉ biết sau khi bài tải xong.
  */
 export function Split() {
@@ -41,11 +42,11 @@ export function Split() {
 
   const List = kind === "q" ? QuestionList : TopicList;
   return (
-    <div className="grid gap-3 p-3 sm:p-4 lg:flex lg:h-full lg:gap-4 lg:px-8">
-      <div className={`${index ? "" : "max-lg:hidden"} ${cardCls} relative px-4 py-5 lg:w-[21rem] lg:shrink-0 lg:overflow-y-auto lg:px-5 xl:w-[24rem]`}>
+    <div className="grid gap-3 p-3 sm:p-4 lg:flex lg:items-start lg:gap-4 lg:px-8">
+      <div className={`${index ? "" : "max-lg:hidden"} ${cardCls} relative px-4 py-5 lg:sticky lg:top-4 lg:h-[calc(100cqh-2rem)] lg:w-[21rem] lg:shrink-0 lg:overflow-y-auto lg:px-5 xl:w-[24rem]`}>
         {next && <List key={`${kind}${next.id}${version}`} id={next.id} tag={tag} index={index} />}
       </div>
-      <div key={pathname} className="relative min-w-0 flex-1 lg:overflow-y-auto"><div className="mx-auto max-w-[980px] lg:p-0.5">
+      <div key={pathname} className="relative min-w-0 flex-1"><div className="mx-auto max-w-[980px] lg:p-0.5">
         {index && inUrl ? <Overview key={inUrl} id={inUrl} forum={forum} /> : <Outlet />}
       </div></div>
     </div>

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter/wght.css";
+@import "./components/footer.css";
 
 /* Bảng màu theo UI kit của người dùng (design-tokens.css), chỉnh lại các màu chữ để đạt AA trên mọi nền. Tương phản: docs/DESIGN_SYSTEM.md §2. */
 :root {
@@ -70,6 +71,9 @@
 .topbar[data-compact] { --top: 8px; margin-bottom: calc(var(--rest) - 8px + var(--tall) - 56px); min-height: 56px; padding-block: 4px; border-radius: 16px; }
 /* Thanh dính ở đầu màn hình: phần tử được focus bằng bàn phím không bị nó che. */
 @media (max-width: 63.99rem) { html { scroll-padding-top: 5.5rem; } }
+
+/* Chiều cao khung cuộn thành đơn vị cqh (Split.tsx). Chỉ khi khung có chiều cao cố định. */
+@media (min-width: 64rem) { .scroller { container-type: size; } }
 
 /* Hero: mảng xanh đậm cắt chéo đè lên ảnh (chỉ từ lg; mobile thì ảnh nằm trên, chữ nằm dưới). */
 .hero-panel { background: #001a80; color: #fff; }

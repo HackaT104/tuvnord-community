@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -47,6 +47,6 @@ describe("App", () => {
     render(<App />);
     expect(screen.getByRole("link", { name: /Bỏ qua đến nội dung chính/ })).toHaveAttribute("href", "#main");
     expect(screen.getByRole("main")).toBeInTheDocument();
-    await screen.findByRole("link", { name: "Đăng nhập" });
+    expect(await within(await screen.findByRole("contentinfo")).findByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/auth/login");
   });
 });

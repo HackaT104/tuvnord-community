@@ -36,8 +36,13 @@ Lấy từ `design-tokens.css` của kit; ba màu chữ phụ, lỗi, viền ô 
 - Bo góc: `8` (nút, ô nhập, mục menu), `12` (thẻ, khung), `14` (bong bóng chat), tròn (ảnh đại diện, số đếm). Thẻ dùng viền mảnh, không đổ bóng.
 - **Thanh trên trùng kích thước với LMS** (số đo do chủ dự án gửi 12/2026; `.topbar` trong `index.css`): rộng tối đa 1344, lề `clamp(12,3vw,32)`, cách mép trên `clamp(12,1.6vw,24)`, cao 64, bo 20; dưới 640 px cao 58, bo 16. Logo 150, chữ cạnh logo 14/20 nét 500, mục 13/19,5 nét 500 cách nhau 24, ô tìm 190×34 chữ 13, ảnh 32, tên 14, vai trò 11. Cuộn quá 24 px thì cách mép 8, cao 56, bo 16. Nội dung bên dưới đứng yên khi thanh thu lại. Đổi thì phải đổi cả hai bên; có test đo ở sáu cỡ màn hình. Màn hình cảm ứng: ô tìm cao 44.
 - Thanh trên: logo, Tổng quan / Cộng đồng / Tin nhắn, tìm kiếm, chuông, tài khoản. Trong một cộng đồng có thêm thanh phụ (Hỏi & Đáp, Diễn đàn, Trò chuyện, Kiểm duyệt). Các mục trên thanh hiện từ `xl`, thanh phụ từ `lg`; dưới `xl` dùng menu trượt.
-- Hỏi & Đáp, Diễn đàn: hai khung cuộn riêng. Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
+- Hỏi & Đáp, Diễn đàn: hai cột, xem mục Chân trang. Trò chuyện: ba khung từ `xl`; khung thông tin bên phải ẩn/hiện được, dưới `xl` thì đè lên. Mobile hiện từng màn.
 - Khối dùng chung ở `components/ui/kit.tsx`; thẻ cộng đồng `GroupCard`, ô soạn bài `Composer`, ô Markdown `Editor`, thanh thích/sao chép `PostActions`.
+
+### Chân trang
+- Giống LMS: `components/footer.css` là CSS của LMS giữ nguyên, phần chỉnh riêng nằm ở cuối tệp. LMS đổi thì chép lại và chạy `e2e/footer.spec.ts`.
+- Là phần cuối của khung cuộn (cạnh `<main>`, không nằm trong `<main>` để vẫn là landmark `contentinfo`). Không có ở phòng trò chuyện và `/messages`.
+- Trang Hỏi & Đáp, Diễn đàn từ `lg`: danh sách bên trái đứng yên và cuộn riêng; nội dung bên phải cuộn theo trang.
 
 ### Tài sản hình ảnh (`web/src/assets/`)
 - Nguồn: UI kit của người dùng. Ảnh hero, ảnh bìa và 24 ảnh đại diện là hình tạo bằng AI theo ghi chú của kit; cần người phụ trách thương hiệu xem trước khi dùng công khai (nhất là logo trên áo trong ảnh hero).

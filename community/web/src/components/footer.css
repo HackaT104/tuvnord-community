@@ -1,0 +1,45 @@
+/* Footer của LMS, lấy từ bản đang chạy 25/12/2026. LMS đổi thì chép lại; phần chỉnh riêng cho Community nằm ở cuối tệp. */
+.site-footer .page-container { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
+.site-footer .reveal { opacity: 0; transition: opacity .6s cubic-bezier(.22,1,.36,1) var(--reveal-delay,0s), transform .6s cubic-bezier(.22,1,.36,1) var(--reveal-delay,0s); transform: translateY(1.5rem); }
+.site-footer .reveal.is-visible { opacity: 1; transform: none; }
+.site-footer .reveal--blur { filter: blur(8px); transition-property: opacity, transform, filter; transition-duration: 0.7s; }
+.site-footer .reveal--blur.is-visible { filter: blur(0); }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .site-footer .reveal { opacity: 1; transform: none; } }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .site-footer .reveal--blur { filter: none; } }
+.site-footer { isolation: isolate; background: linear-gradient(180deg, #0a2256 0%, #091d47 60%, #06153d 100%); color: rgb(255, 255, 255); margin-top: auto; position: relative; overflow: hidden; }
+.site-footer__word { z-index: -1; letter-spacing: -0.05em; text-transform: uppercase; white-space: nowrap; color: rgb(255, 255, 255); opacity: 0.045; pointer-events: none; user-select: none; font-size: clamp(6rem, 17vw, 21rem); font-weight: 800; line-height: 0.8; position: absolute; bottom: -0.26em; right: -0.04em; }
+.site-footer__inner { padding-top: clamp(2.25rem, 3.6vw, 3rem); padding-bottom: clamp(1.125rem, 1.6vw, 1.5rem); position: relative; }
+.site-footer__top { grid-template-columns: minmax(0px, 1.4fr) minmax(0px, 1fr); align-items: start; gap: 2rem clamp(2rem, 6vw, 6rem); padding-bottom: clamp(1.5rem, 2.6vw, 2.25rem); display: grid; }
+.site-footer__label { letter-spacing: 0.16em; text-transform: uppercase; color: rgb(154, 210, 255); font-size: 0.6875rem; font-weight: 600; }
+.site-footer__copy { color: rgba(255, 255, 255, 0.72); max-width: 26rem; margin-top: 0.875rem; font-size: 0.9375rem; line-height: 1.6; }
+.site-footer__nav ul { grid-template-columns: repeat(2, minmax(0px, max-content)); gap: 0.625rem clamp(1.5rem, 3vw, 3rem); margin: 0px; padding: 0px; list-style: none; display: grid; }
+.site-footer__nav a { letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.78); transition: color .16s; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; text-decoration: none; display: inline-flex; }
+.site-footer__nav a svg { opacity: 0; width: 0.875rem; height: 0.875rem; transition: opacity .16s, transform .28s cubic-bezier(.22,1,.36,1); transform: translate(-2px, 2px); }
+.site-footer__nav a:hover, .site-footer__nav a:focus-visible { color: rgb(255, 255, 255); }
+.site-footer__nav a:hover svg, .site-footer__nav a:focus-visible svg { opacity: 1; transform: none; }
+.site-footer__nav a:focus-visible { outline-offset: 3px; border-radius: 2px; outline: 2px solid rgb(255, 255, 255); }
+.site-footer__contact { border-top: 1px solid rgba(255, 255, 255, 0.16); border-bottom: 1px solid rgba(255, 255, 255, 0.16); padding-block: clamp(1.25rem, 2.6vw, 2rem); }
+.site-footer__email { letter-spacing: -0.02em; text-transform: uppercase; color: rgb(255, 255, 255); max-width: 100%; transition: color .26s cubic-bezier(.22,1,.36,1), transform .26s cubic-bezier(.22,1,.36,1); align-items: baseline; gap: 0.35em; font-size: clamp(1.875rem, 4vw, 4rem); font-weight: 600; line-height: 1.05; text-decoration: none; display: inline-flex; position: relative; }
+.site-footer__email-text { flex-wrap: wrap; column-gap: 0px; display: inline-flex; }
+.site-footer__email-text > span { white-space: nowrap; }
+.site-footer__email svg { color: rgb(154, 210, 255); width: 0.6em; height: 0.6em; transition: transform .26s cubic-bezier(.22,1,.36,1); flex: 0 0 auto; align-self: center; }
+.site-footer__email::after { content: ""; transform-origin: 0px center; height: 2px; transition: transform .32s cubic-bezier(.22,1,.36,1); background: currentcolor; position: absolute; bottom: -0.12em; left: 0px; right: 0px; transform: scaleX(0); }
+.site-footer__email:hover, .site-footer__email:focus-visible { color: rgb(154, 210, 255); transform: translate(4px); }
+.site-footer__email:hover svg, .site-footer__email:focus-visible svg { transform: translate(4px, -4px); }
+.site-footer__email:hover::after, .site-footer__email:focus-visible::after { transform: scaleX(1); }
+.site-footer__email:focus-visible { outline-offset: 6px; border-radius: 2px; outline: 2px solid rgb(255, 255, 255); }
+.site-footer__bottom { letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.58); flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; padding-top: clamp(1rem, 2vw, 1.5rem); font-size: 0.75rem; display: flex; }
+.site-footer__bottom p:nth-child(2) { color: rgba(255, 255, 255, 0.78); }
+@media (width <= 767px) { .site-footer__inner { padding-top: 2.25rem; padding-bottom: 1.5rem; } }
+@media (width <= 767px) { .site-footer__top { grid-template-columns: minmax(0px, 1fr); gap: 1.5rem; padding-bottom: 1.5rem; } }
+@media (width <= 767px) { .site-footer__nav ul { grid-template-columns: minmax(0px, 1fr); gap: 0.75rem; } }
+@media (width <= 767px) { .site-footer__email { font-size: clamp(1.75rem, 8.4vw, 2.5rem); } }
+@media (width <= 767px) { .site-footer__bottom { flex-direction: column; gap: 0.35rem; } }
+@media (width <= 767px) { .site-footer__word { font-size: 28vw; bottom: -0.2em; } }
+@media (prefers-reduced-motion: reduce) { .site-footer__email, .site-footer__email svg, .site-footer__email::after, .site-footer__nav a svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .site-footer__email:hover { transform: none; } }
+
+/* Riêng Community: mũi tên đi liền sau "@tuvnord.vn" nên luôn nằm trong cột, kể cả khi email xuống dòng. */
+.site-footer__email-text > span:last-child { align-items: center; gap: 0.35em; display: inline-flex; }
+/* Dưới 333 px, cỡ chữ tối thiểu của LMS làm email rộng hơn cột. */
+@media (width < 333px) { .site-footer__email { font-size: 8.4vw; } }
