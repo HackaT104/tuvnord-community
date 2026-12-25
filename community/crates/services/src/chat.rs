@@ -72,6 +72,15 @@ pub struct ChatTopicPage {
     pub next_before: Option<i64>,
 }
 
+/// Một dòng trong hộp "Tin nhắn": cuộc trò chuyện và tên kênh chứa nó.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema, sqlx::FromRow)]
+pub struct ChatInboxItem {
+    #[serde(flatten)]
+    #[sqlx(flatten)]
+    pub topic: ChatTopicView,
+    pub channel_name: String,
+}
+
 /// Một loại reaction trên một tin.
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct ReactionView {
@@ -600,6 +609,51 @@ pub async fn unread_total(db: &Db, user: Uuid) -> Result<i64, ServiceError> {
         .await?;
     tx.rollback().await?;
     Ok(n)
+}
+
+const INBOX_MAX: usize = 50;
+
+/// Hộp "Tin nhắn": mọi cuộc trò chuyện còn tin chưa đọc (mới nhất trước), rồi vài cuộc gần đây đã đọc.
+/// Phạm vi giống `unread_total`: bỏ kênh và chủ đề đã tắt tiếng, kênh đã lưu trữ.
+pub async fn inbox(db: &Db, user: Uuid) -> Result<Vec<ChatInboxItem>, ServiceError> {
+    let mut tx = db.begin_as(user).await?;
+    let communities: Vec<Uuid> = sqlx::query_scalar(ELIGIBLE_SQL)
+        .bind(user)
+        .fetch_all(&mut *tx)
+        .await?;
+    // Chọn topic trước bằng con trỏ đã đọc, chỉ đếm và lấy trích đoạn cho các topic được chọn.
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "WITH mine AS MATERIALIZED (
+            SELECT t.id, t.last_message_id, t.last_message_id > COALESCE(c.last_read_message_id, 0)
+                AND (COALESCE(c.last_read_message_id, 0) > 0 OR t.last_message_at >= mb.created_at) AS fresh
+            FROM chat_topics t
+            JOIN channels ch ON ch.id = t.channel_id AND NOT ch.archived
+            JOIN memberships mb ON mb.community_id = t.community_id AND mb.user_id = $1
+            LEFT JOIN chat_channel_prefs p ON p.channel_id = ch.id AND p.user_id = $1
+            LEFT JOIN chat_read_cursors c ON c.topic_id = t.id AND c.user_id = $1
+            WHERE t.community_id = ANY($2) AND t.last_message_id > 0
+              AND NOT COALESCE(p.muted, false) AND NOT COALESCE(c.muted, false)
+              AND (NOT ch.is_private OR mb.role IN ('moderator', 'admin')
+                   OR EXISTS (SELECT 1 FROM channel_members m WHERE m.channel_id = ch.id AND m.user_id = $1)))
+         (SELECT id FROM mine WHERE fresh ORDER BY last_message_id DESC LIMIT 100)
+         UNION (SELECT id FROM mine ORDER BY last_message_id DESC LIMIT 10)",
+    )
+    .bind(user)
+    .bind(&communities)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut items: Vec<ChatInboxItem> = sqlx::query_as(&format!(
+        "SELECT v.*, ch.name AS channel_name FROM ({} WHERE o.id = ANY($2)) v JOIN channels ch ON ch.id = v.channel_id
+         ORDER BY v.unread = 0, v.last_message_id DESC",
+        topic_view_sql()
+    ))
+    .bind(user)
+    .bind(&ids)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.rollback().await?;
+    items.truncate(INBOX_MAX);
+    Ok(items)
 }
 
 // --------------------------------------------------------------- tin nhắn ----

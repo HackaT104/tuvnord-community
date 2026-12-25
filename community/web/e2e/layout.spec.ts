@@ -5,6 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 const LONG = "E4.021 – YÊU CẦU CHƯƠNG TRÌNH VERIFIED CARBON STANDARD (VCS) VERSION 5.0: TIÊU CHÍ ĐỦ ĐIỀU KIỆN, RANH GIỚI DỰ ÁN VÀ PHƯƠNG PHÁP LUẬN ÁP DỤNG";
 const WIDTHS = [320, 390, 768, 1024, 1440, 1920];
 const C = (i: number, name = `Khóa số ${i}`, role = "member") => ({ id: `c${i}`, kind: i ? "course" : "global", slug: `s${i}`, name, role, access: "full", member_count: 12, cover_url: null });
+const row = (id: string, community_id: string, title: string, unread: number) => ({ id, community_id, channel_id: "k1", channel_name: "Chung", title, unread, last_author: "Trần Văn Bình", last_excerpt: "Mai lớp mình bắt đầu lúc 8 giờ, các bạn nhớ mang theo tài liệu chương 3 nhé", last_message_at: "2026-12-25T06:00:00Z" });
+const INBOX = [row("t1", "c3", "Lịch học tuần này", 5), row("t2", "c1", LONG.slice(0, 118), 120), row("t3", "c0", "Giới thiệu bản thân", 0)];
 const many = [C(0, "Cộng đồng chung"), C(1, LONG), ...Array.from({ length: 23 }, (_, i) => C(i + 2))];
 
 async function mock(page: Page, communities: unknown[] = many, unread: unknown[] = [{ community_id: "c1", notifications: 2, messages: 0 }, { community_id: "c3", notifications: 0, messages: 5 }]) {
@@ -21,6 +23,7 @@ async function mock(page: Page, communities: unknown[] = many, unread: unknown[]
   await r(/\/api\/feed(\?.*)?$/, { items: [], next_cursor: null });
   await r(/\/channels$/, [{ id: "k1", community_id: "c1", slug: "chung", name: "Chung", is_private: false, archived: false, muted: false, unread: 0 }]);
   await r(/\/api\/chat\/channels\/k1\/topics/, { items: [{ id: "t1", channel_id: "k1", title: "Lịch học", unread: 0, message_count: 1, author_id: "u2", author_name: "Bình", last_message_id: 1, last_read_message_id: 1, last_activity_at: "2026-12-25T00:00:00Z", created_at: "2026-12-25T00:00:00Z", locked: false }], next_cursor: null });
+  await r("**/api/chat/inbox", INBOX);
   await r(/\/api\/chat\/topics\/t1\/messages/, { items: [], next_cursor: null });
 }
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -96,6 +99,7 @@ test("tổng quan 1440×900: hàng cộng đồng và đầu khối chung nằm 
   await expect(page.getByRole("navigation", { name: "Khu vực cộng đồng" })).toHaveCount(0);
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/");
+  await expect(page.locator("#my-row")).toBeVisible();
   expect(Math.abs((await box(page.locator(".hero"))).height - 335)).toBeLessThanOrEqual(3);
 });
 
@@ -151,6 +155,37 @@ test("dưới 1024px: cột trái là ngăn mở từ nút 'Cộng đồng của
     await expect(page).toHaveURL(/\/c\/c5$/);
     await expect(page.locator("#my-sheet")).toHaveCount(0);
   }
+});
+
+test("phong thư: danh sách tin chưa đọc nằm gọn trong màn hình, bấm vào thì tới cuộc trò chuyện", async ({ page }) => {
+  await mock(page);
+  for (const [width, height] of [[320, 568], [390, 800], [768, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of ["/", "/c/c1/chat"]) {
+      await page.goto(path);
+      await page.getByRole("button", { name: "Tin nhắn, 5 chưa đọc" }).click();
+      const menu = page.getByRole("region", { name: "Tin nhắn mới" });
+      await expect(menu.getByRole("list", { name: "Chưa đọc" }).getByRole("link")).toHaveCount(2);
+      await expect(menu.getByText("99+")).toBeVisible();
+      const b = await box(menu);
+      expect(b.x, `${width} ${path}`).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width, `${width} ${path}`).toBeLessThanOrEqual(width);
+      expect(b.y + b.height, `${width} ${path}`).toBeLessThanOrEqual(height);
+      expect(await menu.evaluate((e) => e.scrollWidth - e.clientWidth), `tràn ngang ở ${width}`).toBeLessThanOrEqual(0);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      expect((await new AxeBuilder({ page }).include("#mail-menu").analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+    }
+    await page.getByRole("link", { name: /Lịch học tuần này/ }).click();
+    await expect(page).toHaveURL(/\/c\/c3\/chat\/k1\/t1$/);
+    await expect(page.locator("#mail-menu")).toHaveCount(0);
+  }
+  // Menu ở màn hình nhỏ dẫn tới trang có cùng danh sách.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("#sidebar").getByRole("link", { name: /Tin nhắn/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tin nhắn" })).toBeVisible();
+  await expect(page.locator("main").getByRole("link", { name: /Lịch học tuần này/ })).toBeVisible();
 });
 
 test("axe: trang cộng đồng, hai ngăn trượt và menu tài khoản", async ({ page }) => {

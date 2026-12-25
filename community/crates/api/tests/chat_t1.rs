@@ -142,7 +142,20 @@ impl W {
             .as_i64()
             .unwrap();
         assert_eq!(self.by_community(p, "messages").await.min(100), n);
+        // Hộp "Tin nhắn" phải chỉ ra đủ số tin mà phong thư báo.
+        let box_: i64 = self
+            .chats(p)
+            .await
+            .iter()
+            .map(|t| t["unread"].as_i64().unwrap())
+            .sum();
+        assert_eq!(box_.min(100), n);
         n
+    }
+    async fn chats(&self, p: &Person) -> Vec<Value> {
+        let (st, v) = self.get(p, "/api/chat/inbox").await;
+        assert_eq!(st, S::OK, "{v}");
+        v.as_array().unwrap().clone()
     }
     /// Tổng của `/api/unread`: hai cách đếm viết riêng nên mọi test ở đây đều so chúng với nhau.
     async fn by_community(&self, p: &Person, what: &str) -> i64 {
@@ -1434,4 +1447,58 @@ async fn mention_in_pending_message_waits_for_approval() {
     drain(&w.e).await;
     assert_eq!(w.bell(&w.b).await, 1);
     assert_eq!(w.react("PUT", &w.b, &p["uid"], "like").await, S::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn inbox_points_to_every_unread_conversation_then_recent_ones() {
+    let Some(w) = world().await else { return };
+    let titles = async |p: &Person| -> Vec<(String, i64)> {
+        w.chats(p)
+            .await
+            .iter()
+            .map(|t| {
+                (
+                    t["title"].as_str().unwrap().to_owned(),
+                    t["unread"].as_i64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let (old, _) = w.topic(&w.a, "Đã đọc").await;
+    let (t1, _) = w.topic(&w.a, "Lịch học").await;
+    let (t2, _) = w.topic(&w.a, "Bài tập").await;
+    let read = async |p: &Person, t: Uuid| {
+        let uri = format!("/api/chat-topics/{t}/read");
+        let body = json!({"last_read_message_id": 1_000_000});
+        assert_eq!(call(&w.e, "PUT", &uri, p, Some(body), None).await.0, S::OK);
+    };
+    read(&w.b, old).await;
+    let row = |t: &str, n| (t.to_owned(), n);
+    // Chưa đọc trước, mới nhất trên cùng; cuộc đã đọc xếp sau dù ở đâu.
+    let want = [row("Bài tập", 1), row("Lịch học", 1), row("Đã đọc", 0)];
+    assert_eq!(titles(&w.b).await, want);
+    let first = &w.chats(&w.b).await[0];
+    assert_eq!(first["channel_name"], "Chung");
+    assert_eq!(first["community_id"], json!(w.x));
+    assert_eq!(first["last_author"], "An");
+    assert_eq!(first["last_excerpt"], "mở đầu");
+    read(&w.b, t2).await;
+    assert_eq!(titles(&w.b).await[0], row("Lịch học", 1));
+    // Người tạo không có gì chưa đọc; người ngoài không thấy gì.
+    assert!(titles(&w.a).await.iter().all(|t| t.1 == 0));
+    assert!(w.chats(&w.out).await.is_empty());
+    // Tắt tiếng thì không nằm trong hộp, như số trên phong thư.
+    let uri = format!("/api/chat-topics/{t1}/mute");
+    let st = call(&w.e, "PUT", &uri, &w.b, Some(json!({"muted": true})), None);
+    assert_eq!(st.await.0, S::OK);
+    assert_eq!(w.total(&w.b).await, 0);
+    assert_eq!(titles(&w.b).await.len(), 2);
+    // Kênh riêng tư: thành viên thường mất hết, điều hành viên vẫn thấy.
+    sqlx::query("UPDATE channels SET is_private = true WHERE id=$1")
+        .bind(w.ch)
+        .execute(&w.e.seeder)
+        .await
+        .unwrap();
+    assert!(w.chats(&w.b).await.is_empty());
+    assert_eq!(w.chats(&w.m).await.len(), 3);
 }

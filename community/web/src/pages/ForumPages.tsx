@@ -4,6 +4,7 @@ import { Composer } from "@/components/Composer";
 import { Editor } from "@/components/Editor";
 import { Icon } from "@/components/Icon";
 import { barCls, CopyLink, Reaction } from "@/components/PostActions";
+import { ReturnLink } from "@/components/ReturnLink";
 import { useOpened } from "@/components/Shell";
 import { Empty, ListSkeleton } from "@/components/States";
 import { relativeTime } from "@/lib/time";
@@ -146,7 +147,7 @@ function Topic({ id }: { id: string }) {
   const closed = topic.status !== "open";
   return (
     <article>
-      <p className="mb-4"><Link className="text-primary underline" to={`/c/${topic.community_id}/forum`}>← Diễn đàn</Link></p>
+      <p className="mb-4"><ReturnLink to={`/c/${topic.community_id}/forum`}>← Diễn đàn</ReturnLink></p>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1"><h1 className={h1Cls}>{topic.title}</h1><p className="mt-1 text-sm text-muted">{topic.author_name}{closed ? " · Chủ đề đã đóng" : ""}</p></div>
         <Button type="button" variant="secondary" className="shrink-0 px-3" aria-pressed={st?.bookmarked ?? false} onClick={() => void bookmark()}>

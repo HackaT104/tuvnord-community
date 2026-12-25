@@ -2311,6 +2311,45 @@
         ]
       }
     },
+    "/api/chat/inbox": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Các cuộc trò chuyện còn tin chưa đọc ở mọi cộng đồng, rồi vài cuộc gần đây.",
+        "operationId": "chat_inbox",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatInboxItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/chat/unread-count": {
       "get": {
         "tags": [
@@ -7591,6 +7630,25 @@
             "description": "Markdown, 1–8000 ký tự."
           }
         }
+      },
+      "ChatInboxItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChatTopicView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "channel_name"
+            ],
+            "properties": {
+              "channel_name": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Một dòng trong hộp \"Tin nhắn\": cuộc trò chuyện và tên kênh chứa nó."
       },
       "ChatMessagePage": {
         "type": "object",

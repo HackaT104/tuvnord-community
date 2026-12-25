@@ -273,6 +273,7 @@ pub fn router(state: AppState) -> Router {
             axum::routing::put(chat::add_reaction).delete(chat::remove_reaction),
         )
         .route("/api/chat/unread-count", get(chat::unread))
+        .route("/api/chat/inbox", get(chat::inbox))
         .route("/api/ws/ticket", post(ws::ticket))
         .route("/ws", get(ws::upgrade))
         .route("/api/logout", post(session::logout))

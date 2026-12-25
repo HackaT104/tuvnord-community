@@ -1,14 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useMatch, useNavigationType, useNavigate } from "react-router-dom";
 import logoBlue from "@/assets/brand/tuv-nord-electric-blue.webp";
 import { Icon } from "@/components/Icon";
 import { Initials } from "@/components/Initials";
 import { CommunityList } from "@/components/Communities";
+import { Inbox } from "@/components/Inbox";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { columnCls } from "@/components/ui/kit";
 import { call, fetchCommunities, type CommunitiesResult, type CommunityUnread, type MeResult } from "@/lib/api";
 import { lms } from "@/lib/lms";
+import { useTrail } from "@/lib/trail";
 import { useManages } from "@/pages/CategoriesPage";
 import { ModLink } from "@/pages/ModerationPage";
 
@@ -27,39 +29,56 @@ const UnreadCtx = createContext<Unread>({});
 /** Chưa đọc theo cộng đồng; cộng đồng không có gì mới thì không có trong bảng. */
 export const useUnread = () => useContext(UnreadCtx);
 
-/** Hỏi lại mỗi phút và mỗi lần đổi trang; thêm một lần sau 3 giây vì trang vừa mở có thể vừa đánh dấu đã đọc. */
+/** Hỏi lại mỗi phút và mỗi lần đổi trang; thêm một lần sau 3 giây vì trang vừa mở có thể vừa đánh dấu đã đọc, và khi phòng trò chuyện vừa báo đã đọc. */
 function useUnreadPoll(enabled: boolean, path: string): Unread {
   const [u, setU] = useState<Unread>({});
+  const some = useRef(false);
+  useEffect(() => { some.current = Object.values(u).some((x) => x.messages > 0); }, [u]);
   useEffect(() => {
     if (!enabled) return;
     const ctl = new AbortController();
     const load = () => void call<CommunityUnread[]>("GET", "/api/unread", undefined, { signal: ctl.signal }).then((r) => { if (!ctl.signal.aborted && r.ok) setU(Object.fromEntries(r.data.map((x) => [x.community_id, x]))); });
     load();
     const soon = setTimeout(load, 3000), t = setInterval(load, 60_000);
-    return () => { ctl.abort(); clearTimeout(soon); clearInterval(t); };
+    const read = () => { if (some.current) load(); };
+    window.addEventListener("chat:read", read);
+    return () => { ctl.abort(); clearTimeout(soon); clearInterval(t); window.removeEventListener("chat:read", read); };
   }, [enabled, path]);
   return u;
 }
-const useTotal = (k: "notifications" | "messages") => Object.values(useUnread()).reduce((n, x) => n + x[k], 0);
+export const useTotal = (k: "notifications" | "messages") => Object.values(useUnread()).reduce((n, x) => n + x[k], 0);
 const Count = ({ n, className = "" }: { n: number; className?: string }) => <span className={`min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-on-primary ${className}`}>{n > 99 ? "99+" : n}</span>;
 const iconBtn = "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-soft";
 
-/** Nút biểu tượng trên thanh, kèm số chưa đọc. */
-function Badge({ to, icon, name, n, on = false }: { to: string; icon: "bell" | "mail"; name: string; n: number; on?: boolean }) {
+const countLabel = (name: string, n: number) => (n > 0 ? `${name}, ${n} chưa đọc` : name);
+
+function Bell() {
+  const { pathname } = useLocation();
+  const n = useTotal("notifications");
+  const on = pathname === "/notifications";
   return (
-    <Link to={to} aria-label={n > 0 ? `${name}, ${n} chưa đọc` : name} title={name} aria-current={on ? "page" : undefined} className={`${iconBtn} ${on ? "text-primary" : ""}`}>
-      <Icon name={icon} className="h-6 w-6" />
-      {n > 0 && <Count n={n} className="absolute right-0 top-0" />}
+    <Link to="/notifications" aria-label={countLabel("Thông báo", n)} title="Thông báo" aria-current={on ? "page" : undefined} className={`${iconBtn} ${on ? "text-primary" : ""}`}>
+      <Icon name="bell" className="h-6 w-6" />{n > 0 && <Count n={n} className="absolute right-0 top-0" />}
     </Link>
   );
 }
-function Badges() {
+
+/** Phong thư: mở danh sách tin chưa đọc ở mọi cộng đồng. Dưới sm khối này rộng bằng cả thanh trên. */
+function Mail() {
+  const { open, setOpen, box, btn } = usePopover();
   const { pathname } = useLocation();
   const { inChat } = useWhere();
+  const n = useTotal("messages");
   return (
-    <div className="flex">
-      <Badge to="/messages" icon="mail" name="Tin nhắn" n={useTotal("messages")} on={inChat || pathname === "/messages"} />
-      <Badge to="/notifications" icon="bell" name="Thông báo" n={useTotal("notifications")} on={pathname === "/notifications"} />
+    <div ref={box} className="sm:relative">
+      <button ref={btn} type="button" aria-label={countLabel("Tin nhắn", n)} title="Tin nhắn" aria-expanded={open} aria-controls={open ? "mail-menu" : undefined} onClick={() => setOpen((o) => !o)} className={`${iconBtn} ${open || inChat || pathname === "/messages" ? "text-primary" : ""}`}>
+        <Icon name="mail" className="h-6 w-6" />{n > 0 && <Count n={n} className="absolute right-0 top-0" />}
+      </button>
+      {open && (
+        <div id="mail-menu" role="region" aria-label="Tin nhắn mới" className="absolute top-full right-0 z-40 mt-2 max-h-[min(70dvh,36rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-lg max-sm:left-0 sm:w-[26rem]">
+          <Inbox onPick={() => setOpen(false)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -98,8 +117,8 @@ async function logout() {
 
 const ROLES: Record<string, string> = { super_admin: "Quản trị cấp cao", lms_admin: "Quản trị LMS", org_manager: "Quản lý tổ chức", instructor: "Giảng viên", learner: "Học viên" };
 
-/** Ảnh và tên ở góc phải; bấm để mở menu, các mục của LMS xếp như ở LMS (disclosure: Tab đi qua bình thường, Esc hoặc bấm ra ngoài để đóng). */
-function Account({ id, name, role }: { id: string; name: string; role: string }) {
+/** Khối thả xuống từ một nút: Tab đi qua bình thường; Esc, bấm hoặc chuyển tiêu điểm ra ngoài thì đóng. */
+function usePopover() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -112,6 +131,12 @@ function Account({ id, name, role }: { id: string; name: string; role: string })
     document.addEventListener("focusin", out);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", out); document.removeEventListener("focusin", out); };
   }, [open]);
+  return { open, setOpen, box, btn };
+}
+
+/** Ảnh và tên ở góc phải; bấm để mở menu, các mục của LMS xếp như ở LMS. */
+function Account({ id, name, role }: { id: string; name: string; role: string }) {
+  const { open, setOpen, box, btn } = usePopover();
   const manages = useManages();
   const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-soft";
   return (
@@ -280,8 +305,8 @@ function useScrollbarWidth(bar: React.RefObject<HTMLElement | null>) {
   }, [bar]);
 }
 
-/** Khóa của mục lịch sử hiện tại, do React Router đặt. */
-const historyKey = () => (window.history.state as { key?: string } | null)?.key ?? "";
+/** Khóa của mục lịch sử hiện tại, do React Router đặt (trang mở đầu tiên thì chưa có). */
+const historyKey = () => `${(window.history.state as { key?: string } | null)?.key ?? ""}${window.location.pathname}`;
 
 export function Shell({ me, children }: { me: MeResult | null; children: React.ReactNode }) {
   const [communities, setCommunities] = useState<CommunitiesResult | null>(null);
@@ -293,10 +318,24 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   const scrollRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const mineRef = useRef<HTMLButtonElement>(null);
-  /** Vị trí cuộn của khung nội dung theo từng mục lịch sử: bấm Quay lại thì về đúng chỗ (trình duyệt chỉ tự nhớ cho cả trang). */
-  const places = useRef(new Map<string, number>());
+  /**
+   * Vị trí cuộn của khung nội dung (từ lg) và của cả trang (màn hình nhỏ) theo từng mục lịch sử. Không dựa vào trình duyệt: nó không nhớ cho
+   * khung nội dung, và trả vị trí của trang trước khi danh sách hiện lại nên lệch khi danh sách dài hơn bài đang đọc.
+   */
+  const places = useRef(new Map<string, [number, number]>());
+  const shown = useRef("");
+  const remember = useCallback(() => {
+    // Trình duyệt đã lùi mà giao diện chưa đổi kịp thì vị trí lúc này không thuộc về trang nào.
+    if (shown.current === historyKey()) places.current.set(shown.current, [scrollRef.current?.scrollTop ?? 0, window.scrollY]);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [remember]);
   const loc = useLocation();
-  const first = useRef(true);
+  const type = useNavigationType();
+  const left = useRef(loc.pathname);
+  useTrail();
   const authed = me?.state === "authenticated";
   const unread = useUnreadPoll(authed, loc.pathname);
   // Trang chat chiếm trọn chiều cao màn hình, tự cuộn bên trong và tự quản lý focus (3 màn trên mobile).
@@ -317,13 +356,19 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
   }, [authed]);
 
   // Đổi trang (không phải lần đầu) ⇒ đưa focus vào vùng nội dung để người dùng bàn phím/trình đọc màn hình không bị bỏ lại ở liên kết cũ.
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (chat || !mainRef.current) return;
-    const top = places.current.get(historyKey()) ?? 0; // đường dẫn mới mở thì chưa có
-    if (scrollRef.current) scrollRef.current.scrollTop = top; // desktop: cuộn nằm trong khung nội dung, không phải ở document
-    mainRef.current.focus({ preventScroll: top > 0 });
-  }, [loc.pathname, chat]);
+  // Quay lại thì về đúng chỗ đang đọc và focus vào liên kết đã bấm, để Tab đi tiếp từ đó chứ không nhảy về đầu trang.
+  useLayoutEffect(() => {
+    const was = left.current;
+    left.current = loc.pathname;
+    shown.current = historyKey();
+    if (was === loc.pathname || chat || !mainRef.current) return;
+    const back = type === "POP";
+    const [inner, page] = places.current.get(historyKey()) ?? [0, back ? null : 0]; // quay lại sau khi tải lại trang: để trình duyệt lo
+    if (scrollRef.current) scrollRef.current.scrollTop = inner;
+    if (page !== null) document.documentElement.scrollTop = page;
+    const opened = back ? [...mainRef.current.querySelectorAll("a")].find((e) => e.getAttribute("href") === was && e.offsetParent !== null) : undefined;
+    (opened ?? mainRef.current).focus({ preventScroll: true });
+  }, [loc, chat, type]);
 
   // Phím tắt "/" focus ô tìm kiếm (không kích hoạt khi đang gõ trong ô nhập).
   useEffect(() => {
@@ -361,7 +406,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
           )}
           <Logo />
           {authed && <div className="flex flex-1 justify-center self-stretch"><MainNav /></div>}
-          {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><Badges /><Account id={me.me.id} name={me.me.display_name} role={me.me.role} /></div>
+          {authed ? <div className="flex shrink-0 items-center gap-1 sm:gap-2"><GlobalSearch inputRef={searchRef} /><div className="flex"><Mail /><Bell /></div><Account id={me.me.id} name={me.me.display_name} role={me.me.role} /></div>
             : me?.state === "anonymous" ? <Button asChild className="ml-auto max-sm:px-3"><a href="/auth/login" aria-label="Đăng nhập bằng tài khoản LMS">Đăng nhập</a></Button> : null}
         </header>
         {authed && open === "menu" && <Sheet id="sidebar" label="Menu" className="xl:hidden" onClose={close} onNavigate={() => setOpen(null)}><Menu /></Sheet>}
@@ -373,7 +418,7 @@ export function Shell({ me, children }: { me: MeResult | null; children: React.R
         )}
         {authed && <CommunityBar communities={communities} open={open === "mine"} btn={mineRef} onOpen={() => setOpen("mine")} />}
         {/* Khung cuộn (từ lg, khi đã đăng nhập) chứa cả nội dung và chân trang. `scroller` để cột bên trái của Split biết chiều cao khung. */}
-        <div ref={scrollRef} onScroll={(e) => { if (e.target === e.currentTarget) places.current.set(historyKey(), e.currentTarget.scrollTop); }} className={`relative flex min-h-0 flex-1 flex-col ${authed ? "scroller lg:overflow-y-auto" : ""} ${home ? "lg:scroll-pt-24" : ""}`}>
+        <div ref={scrollRef} onScroll={(e) => { if (e.target === e.currentTarget) remember(); }} className={`relative flex min-h-0 flex-1 flex-col ${authed ? "scroller lg:overflow-y-auto" : ""} ${home ? "lg:scroll-pt-24" : ""}`}>
           <main id="main" ref={mainRef} tabIndex={-1} className={`relative outline-none ${footer ? "shrink-0 pb-8" : "min-h-0 flex-1"}`}>{children}</main>
           {footer && <SiteFooter authed={authed} />}
         </div>

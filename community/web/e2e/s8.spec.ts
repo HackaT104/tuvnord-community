@@ -124,7 +124,7 @@ test("thanh trên: cùng kích thước với LMS, một dòng, không tràn ở
     for (const url of ["/", "/c/c1", "/c/c1/chat"]) {
       await page.goto(url);
       await expect(page.getByRole("link", { name: "Thông báo, 120 chưa đọc" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Tin nhắn, 120 chưa đọc" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Tin nhắn, 120 chưa đọc" })).toBeVisible();
       const at = `${width} ${url}`;
       const b = await bar(page);
       for (const [k, want] of Object.entries({ x, y, w, h, radius })) expect(Math.abs(b[k as keyof typeof b] - want), `${k} ở ${at}: ${JSON.stringify(b)}`).toBeLessThanOrEqual(1);

@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
 import { GroupCard } from "@/components/GroupCard";
+import { Inbox } from "@/components/Inbox";
 import { useCommunities } from "@/components/Shell";
 import { Empty, ErrorRetry, ListSkeleton } from "@/components/States";
-import { fieldCls, h1Cls } from "@/components/ui/kit";
-import { lastChat } from "@/lib/lastChat";
+import { cardCls, fieldCls, h1Cls, Page } from "@/components/ui/kit";
 
 /** So khớp không phân biệt dấu và hoa thường ("rui ro" khớp "Rủi ro"). */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
@@ -29,13 +28,12 @@ export function GroupsPage() {
   );
 }
 
-/** "Tin nhắn" trên thanh chính: mở phòng trò chuyện của cộng đồng vừa dùng gần nhất. */
+/** Mục "Tin nhắn" trong menu ở màn hình nhỏ: cùng danh sách với nút phong thư. */
 export function MessagesPage() {
-  const res = useCommunities();
-  if (res === null) return <div className="px-4"><ListSkeleton label="Đang mở trò chuyện…" /></div>;
-  if (res.state === "error") return <div className="px-4"><ErrorRetry message="Không thể tải danh sách cộng đồng." onRetry={() => window.location.reload()} /></div>;
-  const last = lastChat.get();
-  const c = res.items.find((x) => x.id === last) ?? res.items[0];
-  if (!c) return <div className="px-4"><h1 className={`${h1Cls} mt-6`}>Tin nhắn</h1><Empty>Bạn chưa tham gia cộng đồng nào nên chưa có phòng trò chuyện.</Empty></div>;
-  return <Navigate replace to={`/c/${c.id}/chat`} />;
+  return (
+    <Page labelledby="m-title">
+      <h1 id="m-title" className={h1Cls}>Tin nhắn</h1>
+      <div className={`${cardCls} mt-5 p-2`}><Inbox /></div>
+    </Page>
+  );
 }

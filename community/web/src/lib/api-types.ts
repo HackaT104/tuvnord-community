@@ -308,6 +308,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các cuộc trò chuyện còn tin chưa đọc ở mọi cộng đồng, rồi vài cuộc gần đây. */
+        get: operations["chat_inbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/unread-count": {
         parameters: {
             query?: never;
@@ -1209,6 +1226,10 @@ export interface components {
         ChatBody: {
             /** @description Markdown, 1–8000 ký tự. */
             body_md: string;
+        };
+        /** @description Một dòng trong hộp "Tin nhắn": cuộc trò chuyện và tên kênh chứa nó. */
+        ChatInboxItem: components["schemas"]["ChatTopicView"] & {
+            channel_name: string;
         };
         ChatMessagePage: {
             /** @description Còn tin nữa theo hướng đang đọc (`after` ⇒ mới hơn; ngược lại ⇒ cũ hơn). */
@@ -3473,6 +3494,33 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    chat_inbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatInboxItem"][];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -117,6 +117,7 @@ export function useChat(communityId: string, me: string, channelId: string | und
     read.current = null;
     const capped = latest.current.channels?.some((c) => c.unread >= 99);
     void call("PUT", `/api/chat-topics/${r.topicId}/read`, { last_read_message_id: r.upTo }).then((x) => {
+      if (x.ok) window.dispatchEvent(new Event("chat:read")); // số trên phong thư (Shell)
       if (x.ok && capped) void loadChannels(); // số đã chạm trần nên phép trừ ở client không còn đúng
     });
   }, [loadChannels]);

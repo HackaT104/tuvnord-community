@@ -95,6 +95,7 @@ export type FeedPage = components["schemas"]["FeedPage"];
 export type Highlights = components["schemas"]["Highlights"];
 export type ChannelView = components["schemas"]["ChannelView"];
 export type ChatTopic = components["schemas"]["ChatTopicView"];
+export type ChatInboxItem = components["schemas"]["ChatInboxItem"];
 export type ChatTopicPage = components["schemas"]["ChatTopicPage"];
 export type ChatMessage = components["schemas"]["ChatMessageView"];
 export type ChatMessagePage = components["schemas"]["ChatMessagePage"];

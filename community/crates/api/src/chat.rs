@@ -7,7 +7,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use services::chat::{
-    self, ChannelView, ChatMessagePage, ChatMessageView, ChatTopicPage, ChatTopicView, ReadState,
+    self, ChannelView, ChatInboxItem, ChatMessagePage, ChatMessageView, ChatTopicPage,
+    ChatTopicView, ReadState,
 };
 use uuid::Uuid;
 
@@ -326,6 +327,18 @@ pub async fn unread(
     Ok(Json(ChatUnread {
         unread_count: chat::unread_total(&s.db, p.user_id).await?,
     }))
+}
+
+/// Các cuộc trò chuyện còn tin chưa đọc ở mọi cộng đồng, rồi vài cuộc gần đây.
+#[utoipa::path(get, path = "/api/chat/inbox", operation_id = "chat_inbox", tag = "chat",
+    responses((status = 200, body = Vec<ChatInboxItem>), (status = 401, body = ApiError)),
+    security(("sessionCookie" = [])))]
+pub async fn inbox(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<ChatInboxItem>>, AppError> {
+    let p = session::authenticate(&s, &headers).await?;
+    Ok(Json(chat::inbox(&s.db, p.user_id).await?))
 }
 
 async fn set_reaction(

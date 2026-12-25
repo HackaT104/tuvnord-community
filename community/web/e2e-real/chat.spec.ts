@@ -64,6 +64,25 @@ test("chưa đọc: vạch đúng chỗ, về 0 khi đã xem (kể cả mở th�
   await expect(topicLink(lan, "Tài liệu tham khảo")).not.toContainText("chưa đọc");
 });
 
+test("phong thư: chỉ ra cuộc trò chuyện có tin mới, bấm vào thì tới vạch chưa đọc, đọc xong thì hết báo", async ({ browser }) => {
+  const lan = await as(browser, 1, chat(T(1)));
+  const mai = await as(browser, 2, chat(T(2)));
+  await say(mai, "Nhớ nộp bài trước thứ Sáu");
+  await expect(log(mai).getByText("Nhớ nộp bài trước thứ Sáu")).toBeVisible();
+  await expect.poll(() => sql(`SELECT count(*) FROM chat_messages WHERE topic_id='${T(2)}' AND body_md='Nhớ nộp bài trước thứ Sáu'`)).toBe("1");
+  const mail = lan.getByRole("button", { name: /^Tin nhắn/ });
+  await mail.click();
+  const row = lan.getByRole("list", { name: "Chưa đọc" }).getByRole("link", { name: /Tài liệu tham khảo/ });
+  await expect(row).toContainText("Nhớ nộp bài trước thứ Sáu");
+  await expect(row).toContainText("1 tin chưa đọc");
+  await row.click();
+  await expect(lan).toHaveURL(new RegExp(`${T(2)}$`));
+  await expect(log(lan).getByText("Tin chưa đọc")).toBeVisible();
+  await expect.poll(() => sql(`SELECT last_read_message_id = (SELECT last_message_id FROM chat_topics WHERE id='${T(2)}') FROM chat_read_cursors WHERE topic_id='${T(2)}' AND user_id::text LIKE '%a1'`)).toBe("t");
+  await mail.click();
+  await expect(lan.getByRole("region", { name: "Tin nhắn mới" }).getByRole("link", { name: /Tài liệu tham khảo/ })).not.toContainText("chưa đọc");
+});
+
 test("mất mạng: hiện dải nối lại, tin chờ được gửi đúng MỘT lần, tin bị lỡ được bù", async ({ browser }) => {
   const lan = await as(browser, 1, chat(T(2)));
   const mai = await as(browser, 2, chat(T(2)));

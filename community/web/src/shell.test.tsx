@@ -71,7 +71,7 @@ describe("khung ứng dụng", () => {
     mock((u) => (u === "/api/unread" ? json(rows) : undefined));
     render(<App />);
     expect(await screen.findByRole("link", { name: "Thông báo, 3 chưa đọc" })).toHaveAttribute("href", "/notifications");
-    expect(screen.getByRole("link", { name: "Tin nhắn, 100 chưa đọc" })).toHaveAttribute("href", "/messages");
+    expect(screen.getByRole("button", { name: "Tin nhắn, 100 chưa đọc" })).toBeInTheDocument();
     const list = screen.getByRole("navigation", { name: "Cộng đồng của tôi" });
     expect(within(list).getByRole("link", { name: /Công ty ABC.*có thông báo mới.*có tin nhắn mới/ })).toHaveClass("font-bold");
     rows = [];
@@ -97,15 +97,35 @@ describe("khung ứng dụng", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /Hỏi/ })).toBeInTheDocument();
     expect(f.mock.calls.filter((c) => String(c[0]).startsWith("/api/communities/c1/questions"))).toHaveLength(1);
   });
-  it("Tin nhắn mở phòng của cộng đồng dùng gần nhất; không còn trong đó thì về cộng đồng đầu", async () => {
-    for (const [last, want] of [["c2", "/c/c2/chat"], ["đã-rời", "/c/c1/chat"]]) {
-      localStorage.setItem("chat:last", last);
-      window.history.pushState({}, "", "/messages");
-      mock();
-      const { unmount } = render(<App />);
-      await vi.waitFor(() => expect(window.location.pathname).toBe(want));
-      unmount();
-    }
+  it("phong thư: chỉ ra cuộc trò chuyện chưa đọc ở mọi cộng đồng, bấm vào thì tới đúng cuộc đó", async () => {
+    window.history.pushState({}, "", "/groups");
+    const t = (id: string, community_id: string, title: string, unread: number) => ({ id, community_id, channel_id: "k1", channel_name: "Chung", title, unread, last_author: "Bình", last_excerpt: "mai học lúc 8 giờ", last_message_at: "2026-12-25T00:00:00Z" });
+    let fail = true;
+    mock((u) => (u === "/api/unread" ? json([{ community_id: "c2", notifications: 0, messages: 3 }]) : u === "/api/chat/inbox" ? (fail ? json({}, 500) : json([t("t9", "c2", "Lịch học", 3), t("t1", "c1", "Tài liệu", 0)])) : undefined));
+    render(<App />);
+    const mail = await screen.findByRole("button", { name: "Tin nhắn, 3 chưa đọc" });
+    await userEvent.click(mail);
+    const box = screen.getByRole("region", { name: "Tin nhắn mới" });
+    fail = false;
+    await userEvent.click(await within(box).findByRole("button", { name: "Thử lại" }));
+    const row = within(await within(box).findByRole("list", { name: "Chưa đọc" })).getByRole("link");
+    expect(row).toHaveAccessibleName(/Lịch học.*Công ty ABC · Chung.*Bình: mai học lúc 8 giờ.*3.*tin chưa đọc/);
+    expect(within(within(box).getByRole("list", { name: "Gần đây" })).getByRole("link")).toHaveTextContent("Tài liệu");
+    await userEvent.keyboard("{Escape}");
+    expect(mail).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Tin nhắn mới" })).toBeNull();
+    await userEvent.click(mail);
+    await userEvent.click(await screen.findByRole("link", { name: /Lịch học/ }));
+    expect(window.location.pathname).toBe("/c/c2/chat/k1/t9");
+    expect(screen.queryByRole("region", { name: "Tin nhắn mới" })).toBeNull();
+  });
+  it("không có tin chưa đọc thì nói rõ, vẫn có lối vào phòng dùng gần nhất", async () => {
+    localStorage.setItem("chat:last", "c2");
+    window.history.pushState({}, "", "/messages");
+    mock((u) => (u === "/api/chat/inbox" ? json([]) : undefined));
+    render(<App />);
+    expect(await screen.findByText("Không có tin nhắn chưa đọc.")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Vào phòng trò chuyện" })).toHaveAttribute("href", "/c/c2/chat");
     localStorage.clear();
   });
   it("thẻ cộng đồng hiện số thành viên từ máy chủ", async () => {

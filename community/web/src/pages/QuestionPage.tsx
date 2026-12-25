@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Editor } from "@/components/Editor";
 import { Html } from "@/components/Html";
 import { Initials } from "@/components/Initials";
 import { barCls, CopyLink, Reaction } from "@/components/PostActions";
+import { ReturnLink } from "@/components/ReturnLink";
 import { useMe, useOpened } from "@/components/Shell";
 import { Byline, cardCls, h1Cls, h2Cls, Tags } from "@/components/ui/kit";
 import { Button } from "@/components/ui/button";
@@ -118,7 +119,7 @@ function QuestionInner({ id }: { id: string }) {
   if (state === "error" || !q) return <ErrorRetry message="Không thể tải câu hỏi." onRetry={() => { setState("loading"); setVersion((v) => v + 1); }} />;
   return (
     <article>
-      <p className="mb-4"><Link className="text-primary underline" to={`/c/${q.community_id}`}>← Danh sách câu hỏi</Link></p>
+      <p className="mb-4"><ReturnLink to={`/c/${q.community_id}`}>← Danh sách câu hỏi</ReturnLink></p>
       <div className={`${cardCls} px-5 pt-5`}>
         <Byline id={q.author_id} name={q.author_name}>{relativeTime(q.created_at)}{q.status === "closed" ? " · Đã đóng" : ""}{q.status === "pending" ? " · Đang chờ duyệt (chỉ bạn và điều hành viên thấy)" : ""}{q.status === "hidden" ? " · Đã bị ẩn" : ""}</Byline>
         <h1 className={`${h1Cls} mt-4`}>{q.title}</h1>
